@@ -513,6 +513,55 @@ tests.downloads = async () => {
   delete process.env.IPTV_DL_DIR;
 };
 
+tests.keys = async () => {
+  mock.state.mode = 'hls';
+  const t = await launch(); await login(t);
+  const tabId = () => t.ev(() => window.IPTV.TABS[window.IPTV.ui.tab].id);
+  await t.keys('F1'); check('F1 shows the key list', await t.pg.isVisible('#help') && (await t.text('#help')).includes('30 seconds'));
+  await t.shot('help');
+  await t.keys('ArrowRight'); check('any key closes it without doing anything else', !(await t.pg.isVisible('#help')) && await tabId() === 'live');
+  await t.keys('Control+2'); await sleep(150); check('Ctrl+2 opens Movies', await tabId() === 'vod');
+  await t.keys('/'); await sleep(150);
+  check('/ opens Search with the box focused', await tabId() === 'search' && await t.ev(() => document.activeElement.id) === 'q');
+  await t.pg.keyboard.type('a/b?'); check('/ and ? can still be typed in the search box', await t.pg.inputValue('#q') === 'a/b?' && !(await t.pg.isVisible('#help')));
+  await t.keys('Control+f'); check('Ctrl+F selects the search text', await t.ev(() => document.activeElement.id === 'q' && window.getSelection().toString() === 'a/b?'));
+  // movie
+  await t.keys('Control+2'); await t.pg.waitForFunction(() => document.getElementById('itemsHead').textContent.indexOf('30') >= 0);
+  await t.keys('ArrowDown', 'ArrowRight', 'Enter'); await t.pg.waitForSelector('.detail'); await t.keys('Enter'); await t.playing(0.3);
+  const at = () => t.ev(() => { const v = document.getElementById('video'); return v.currentTime / v.duration; });
+  const settle = () => t.pg.waitForFunction(() => !document.getElementById('video').seeking);
+  await t.keys('5'); await settle(); const half = await at();
+  check('5 jumps to the middle', half > 0.49 && half < 0.56);
+  await t.keys(' '); check('Space pauses', await t.ev(() => document.getElementById('video').paused));
+  const sec = () => t.ev(() => document.getElementById('video').currentTime);
+  let a = await sec(); await t.keys('ArrowRight'); await settle(); let b = await sec();
+  check('Right moves 30 seconds forward', Math.abs(b - a - 30) < 1.5);
+  await t.keys('ArrowLeft'); await settle(); check('Left moves 30 seconds back', Math.abs(await sec() - a) < 1.5);
+  await t.keys('Shift+ArrowRight'); await settle(); check('Shift+Right moves 10 seconds', Math.abs(await sec() - a - 10) < 1.5);
+  await t.keys(' '); check('Space continues', await t.ev(() => !document.getElementById('video').paused));
+  await t.keys('Home'); await settle(); check('Home starts again', await sec() < 3);
+  // the control bar must fit a narrow window
+  await t.app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.unmaximize(); w.setSize(700, 620); }); await sleep(500);
+  await t.pg.mouse.move(200, 200); await t.pg.mouse.move(230, 230); await sleep(400);
+  check('Lock button is not cut off in a narrow window', await t.ev(() => { const r = document.querySelector('[data-a=lock]').getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight && r.width > 0; }));
+  await t.shot('narrow-bar');
+  await t.pg.click('[data-a=lock]');
+  check('lock icon fades', await t.pg.waitForFunction(() => document.getElementById('lockIcon').classList.contains('faded'), null, { timeout: 15000 }).then(() => true, () => false));
+  await t.pg.mouse.move(300, 300); await t.pg.mouse.move(340, 320);
+  check('moving the mouse shows the lock icon again', await t.pg.waitForFunction(() => !document.getElementById('lockIcon').classList.contains('faded'), null, { timeout: 3000 }).then(() => true, () => false));
+  await t.pg.click('#lockIcon'); await t.keys('Escape'); await t.pg.waitForSelector('#main:not(.hidden)');
+  // live
+  await t.keys('Control+1'); await sleep(200); await t.pg.click('#items .row >> nth=1'); await t.playing();
+  await t.keys(' '); await sleep(200);
+  check('Space holds a live channel', await t.ev(() => document.getElementById('video').paused) && (await t.text('#pmsg')).includes('Paused'));
+  await sleep(1500); await t.keys(' ');
+  check('Space again goes back to live', await t.pg.waitForFunction(() => { const v = document.getElementById('video'); return !v.paused && v.currentTime > 0.3 && document.getElementById('pmsg').textContent === ''; }, null, { timeout: 20000 }).then(() => true, () => false));
+  await t.keys('Control+7'); await sleep(200);
+  check('Ctrl+7 leaves the player for Settings', await t.pg.isVisible('#main') && await tabId() === 'settings');
+  check('no console errors', t.errors.length === 0);
+  await t.close();
+};
+
 tests.lock = async () => {
   const t = await launch(); await login(t);
   check('Back button hidden at the top level', await t.ev(() => getComputedStyle(document.getElementById('backBtn')).visibility) === 'hidden');

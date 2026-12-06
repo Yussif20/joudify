@@ -350,7 +350,7 @@
     A.setCls(ic, 'faded', false);
     A.setCls(ic, 'bump', !!bump);
     clearTimeout(lockTimer);
-    lockTimer = setTimeout(function () { A.setCls(ic, 'faded', true); A.setCls(ic, 'bump', false); }, 3000);
+    lockTimer = setTimeout(function () { A.setCls(ic, 'faded', true); A.setCls(ic, 'bump', false); }, 4000);
   }
   A.setLock = function (on) {
     if (ui.screen === 'login') return;
@@ -368,31 +368,71 @@
     }
     for (i = 0; i < names.length; i++) box.addEventListener(names[i], eat);
     var mx = -1, my = -1;
-    box.addEventListener('mousemove', function (e) {
-      e.stopPropagation();
-      /* the browser also sends moves when the page changes under a still pointer */
-      if (e.screenX === mx && e.screenY === my) return;
+    /* Any real pointer movement wakes the icon. Listened for on the window, before anything
+       else, so no element (the video, a hidden cursor) can keep the move from arriving. */
+    function moved(e) {
+      var same = e.screenX === mx && e.screenY === my;   /* the browser also sends moves when the page changes under a still pointer */
       mx = e.screenX; my = e.screenY;
-      lockFlash();
-    });
+      if (!A.locked) return;
+      e.stopPropagation();
+      if (!same) lockFlash();
+    }
+    window.addEventListener('mousemove', moved, true);
+    window.addEventListener('pointermove', moved, true);
   })();
   $('lockBtn').addEventListener('click', function () { A.setLock(true); });
   $('backBtn').addEventListener('click', function () { if (ui.screen === 'main') { $('q').blur(); onKeyMain(K.BACK); } });
 
+  /* ---------- key list and keyboard-only shortcuts (platforms that have a keyboard) ---------- */
+  var helpOpen = false;
+  function showHelp(on) {
+    var H = P.help, h, i, j, half;
+    helpOpen = !!on && !!H;
+    if (helpOpen) {
+      h = '<div id="helpBox"><h1>Keys</h1><div class="hcol">';
+      half = Math.floor(H.length / 2);
+      for (i = 0; i < H.length; i++) {
+        if (i === half) h += '</div><div class="hcol">';
+        h += '<h2>' + A.esc(H[i][0]) + '</h2>';
+        for (j = 0; j < H[i][1].length; j++) h += '<div class="hrow"><b>' + A.esc(H[i][1][j][0]) + '</b>' + A.esc(H[i][1][j][1]) + '</div>';
+      }
+      A.setHtml($('help'), h + '</div><div class="hnote">Press any key or click to close</div></div>');
+    }
+    show($('help'), helpOpen);
+  }
+  $('help').addEventListener('click', function () { showHelp(false); });
+  function tabIndex(id) { for (var i = 0; i < A.TABS.length; i++) if (A.TABS[i].id === id) return i; return -1; }
+  function doShortcut(sc) {
+    var i;
+    if (sc === 'help') { showHelp(true); return; }
+    if (ui.screen !== 'main' && ui.screen !== 'player') return;
+    i = sc === 'search' ? tabIndex('search') : parseInt(sc.slice(3), 10) - 1;
+    if (!A.TABS[i] || A.TABS[i].id === 'kswitch') return;
+    if (ui.screen === 'player') A.stopPlay();
+    $('q').blur();
+    ui.zone = 'tabs';
+    switchTab(i);
+    if (A.TABS[i].id === 'search') { ui.zone = 'input'; $('q').focus(); $('q').select(); }
+    V.render();
+  }
+
   /* ---------- events ---------- */
   document.addEventListener('keydown', function (e) {
-    var k = e.keyCode, used = false, tg = e.target, inInput = tg && tg.tagName === 'INPUT';
+    var k = e.keyCode, used = false, tg = e.target, inInput = tg && tg.tagName === 'INPUT', sc;
     if (A.locked) { e.preventDefault(); lockFlash(true); return; }
     if (A.promptOpen()) {
       if (k === 13) { A.promptDone(true); e.preventDefault(); }
       else if (k === 27) { A.promptDone(false); e.preventDefault(); }
       return;
     }
+    if (helpOpen) { showHelp(false); e.preventDefault(); return; }
     if (P.ownKey && P.ownKey(k)) { e.preventDefault(); return; }
+    sc = P.shortcut && ui.screen !== 'login' && !A.pickOpen() ? P.shortcut(k, e, inInput) : '';
+    if (sc) { e.preventDefault(); doShortcut(sc); return; }
     if (!inInput) k = P.mapKey(k, e);
     if (k === 9 && ui.screen !== 'login') { e.preventDefault(); return; }
     if (k === K.LOCK && ui.screen !== 'login') { A.setLock(true); e.preventDefault(); return; }   /* Tab would move the browser focus */
-    if (ui.screen === 'player') used = A.onKeyPlayer(k);
+    if (ui.screen === 'player') used = A.onKeyPlayer(k, e);
     else if (ui.screen === 'main') used = onKeyMain(k);
     else if (ui.screen === 'profiles') used = A.onKeyProfiles(k);
     else if (ui.screen === 'timeup') used = A.onKeyTimeUp(k);

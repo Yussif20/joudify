@@ -57,7 +57,7 @@
     if (!it) return;
     savePos();
     closeMenu();
-    pl.idx = idx; pl.item = it; pl.triedAlt = false; pl.played = false; pl.retry = 0;
+    pl.idx = idx; pl.item = it; pl.triedAlt = false; pl.played = false; pl.retry = 0; pl.livePaused = false;
     pl.noResume = opts && opts.fromStart ? it : null;
     pl.fmt = firstFmt(it);
     if (it.t === 'live') { A.user.last = A.itemCopy(it); A.saveUser('last'); A.epg(it, function () { if (pl.item === it && pl.active) updateOsd(); }); }
@@ -153,10 +153,12 @@
     var L = P.label, p = [];
     if (A.isKid()) return (live ? 'Up / Down  change channel' : (L.ok || 'OK') + '  play / pause   ·   Left / Right  30 sec') + '   ·   ' + (L.back || 'Back') + '  my shows';
     if (live) p.push((L.page ? 'Up / Down' : 'Up / Down or CH +/-') + '  change channel', '0-9  channel number');
+    if (live && L.fav) p.push('Space  pause');
     else p.push((L.ok || 'OK') + (L.fav ? ' / Space' : '') + '  play / pause', 'Left / Right  30 sec');
     p.push((L.fav || 'Yellow') + '  favorite', (L.audio || 'Red') + '  audio', (L.subs || 'Green') + '  subtitles');
     if (P.hasExternal) p.push(L.ext + '  open in ' + P.externalName);
     p.push((L.back || 'Back') + '  list');
+    if (P.help) p.push('F1  all keys');
     return p.join('   ·   ');
   }
   function updateOsd() {
@@ -315,7 +317,7 @@
   }
   function playErr() {
     var it = pl.item, gen;
-    if (!pl.active || !it || pl.failed) return;
+    if (!pl.active || !it || pl.failed || pl.livePaused) return;
     if (it.t !== 'live') { fail(P.cantPlay); return; }
     /* never started: the other format may work */
     if (!pl.played && !pl.triedAlt && P.formats.length > 1) {
@@ -381,8 +383,18 @@
   });
 
   /* ---------- keys ---------- */
-  A.onKeyPlayer = function (k) {
-    var it = pl.item, live = it && it.t === 'live', d;
+  /* live TV cannot really be paused: hold the picture, then rejoin the live stream */
+  function toggleLivePause() {
+    if (pl.livePaused) { pl.livePaused = false; retryNow(); return; }
+    if (pl.failed || !pl.played) return;
+    pl.livePaused = true;
+    try { video.pause(); } catch (e) {}
+    clearTimers();
+    pmsg('Paused  ·  ' + (P.label.fav ? 'Space' : 'Play') + ' to go back to live');
+    showOsd(true);
+  }
+  A.onKeyPlayer = function (k, e) {
+    var it = pl.item, live = it && it.t === 'live', d, step = e && e.shiftKey ? 10 : e && e.ctrlKey ? 300 : 30;
     if (pl.menu) return menuKey(k);
     if (A.num.buf) {
       if (k === K.OK) { A.numCommit(); return true; }
@@ -402,13 +414,17 @@
     if (live) {
       if (k === K.UP || k === K.CHUP) { zap(1); return true; }
       if (k === K.DOWN || k === K.CHDN) { zap(-1); return true; }
-      if (k === K.OK) { if (pl.failed) retryNow(); else showOsd(); return true; }
+      if (k === K.PLAY || k === K.PAUSE) { toggleLivePause(); return true; }
+      if (k === K.OK) { if (pl.failed) retryNow(); else if (pl.livePaused) toggleLivePause(); else showOsd(); return true; }
       if (k === K.LEFT || k === K.RIGHT) { showOsd(); return true; }
       return false;
     }
     if (k === K.OK || k === K.PLAY || k === K.PAUSE) { togglePause(); return true; }
-    if (k === K.LEFT) { seek(-30); return true; }
-    if (k === K.RIGHT) { seek(30); return true; }
+    if (k === K.LEFT) { seek(-step); return true; }
+    if (k === K.RIGHT) { seek(step); return true; }
+    d = A.digit(k);
+    if (d != null && seekable()) { seekTo(d / 10); showOsd(); return true; }   /* 0-9: jump to 0% ... 90% */
+    if (k === K.HOME && seekable()) { seekTo(0); showOsd(); return true; }
     if (k === K.RW) { seek(-120); return true; }
     if (k === K.FF) { seek(120); return true; }
     if (k === K.CHUP && it.t === 'episode') { zap(1); return true; }

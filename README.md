@@ -77,6 +77,9 @@ list are a guide, not a lock.
 | Everywhere | Arrows / Enter | move / open |
 | | Esc or Backspace | back (twice on the top bar to exit) |
 | | F11 | full screen (Esc leaves full screen first) |
+| | F1 or ? | show all keys |
+| | Ctrl+1 ... Ctrl+7 | jump to a section (also while watching) |
+| | / or Ctrl+F | search |
 | | L | lock keyboard and mouse (unlock only by clicking the lock icon) |
 | | P | switch profile (when there is more than one) |
 | Lists | F (or right-click) | favorite |
@@ -90,7 +93,11 @@ list are a guide, not a lock.
 | | Up / Down (live) | change channel |
 | | 0-9 (live) | go to a channel number |
 | | Space or Enter (movies) | play / pause |
-| | Left / Right (movies) | 30 seconds back / forward |
+| | Left / Right (movies) | 30 seconds back / forward (Shift: 10 seconds, Ctrl: 5 minutes) |
+| | 0-9 (movies) | jump to 0% ... 90% |
+| | Home (movies) | start again from the beginning |
+| | PgUp / PgDn (episodes) | next / previous episode |
+| | Space (live) | hold the picture / go back to live |
 | | Up / Down (movies), + / - | volume |
 | | M | mute |
 | | A / S | audio track / subtitles |

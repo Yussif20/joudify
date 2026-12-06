@@ -104,6 +104,8 @@ The app keeps its data in `%APPDATA%my-iptv-pc` for both `npm start` and the .ex
    The profile name prompt uses a text input: check it with the TV's on-screen keyboard.
 4. Check on a real TV: worker + IndexedDB on old webOS, poster grid speed, memory with a big list.
 
+- Keyboard-only extras come from the platform: `P.shortcut(k, e, inInput)` returns an action
+  name (`help`, `search`, `tabN`) and `P.help` is the key list shown by F1. The TV has neither.
 - Lock (`A.setLock`, input.js): `#lock` overlay eats pointer events and the keydown handler
   returns early while `A.locked`. Only a click on `#lockIcon` unlocks.
 - Icon: `build/make-icon.ps1` draws `build/icon.png` (512) and `app/icon.png` (256).

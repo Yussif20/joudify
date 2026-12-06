@@ -81,7 +81,28 @@
     formats: ['m3u8', 'ts'], /* live engines this platform can try */
     label: { fav: 'F', hide: 'H', page: 'PgUp / PgDn', back: 'Esc', ok: 'Enter', audio: 'A', subs: 'S', aspect: 'R', ext: 'V', lock: 'L', kid: 'K', dl: 'D' },
     favHelp: 'Press F on any channel, movie or series to add it.',
-    tabsHint: '  ·  <b>F11</b> full screen',
+    tabsHint: '  ·  <b>F11</b> full screen  ·  <b>F1</b> all keys',
+
+    /* Keyboard-only extras. Returns the name of an app action or ''. */
+    shortcut: function (k, e, inInput) {
+      if (k === 112) return 'help';                                        /* F1 */
+      if (e.ctrlKey && k === 70) return 'search';                          /* Ctrl+F */
+      if (e.ctrlKey && k >= 49 && k <= 57) return 'tab' + (k - 48);        /* Ctrl+1..9 */
+      if (inInput || e.ctrlKey || e.altKey || e.metaKey) return '';
+      if (k === 191) return e.shiftKey ? 'help' : 'search';                /* ?  and  / */
+      return '';
+    },
+    help: [
+      ['Everywhere', [['Arrows / Enter', 'move / open'], ['Esc or Backspace', 'back'], ['Ctrl+1 ... Ctrl+7', 'jump to a section'], ['/ or Ctrl+F', 'search'],
+        ['PgUp / PgDn, Home / End', 'page, first / last'], ['F11', 'full screen'], ['L', 'lock keyboard and mouse'], ['P', 'switch profile'], ['F1 or ?', 'this list']]],
+      ['Lists', [['F', 'favorite'], ['H (on a category)', 'hide / un-hide'], ['K', 'add to / remove from the kid profile'], ['D', 'download a movie or episode'],
+        ['Del (Downloads)', 'delete a download'], ['0-9 (Live TV)', 'channel number']]],
+      ['Watching a movie or episode', [['Space or Enter', 'pause / continue'], ['Left / Right', '30 seconds back / forward'], ['Shift + Left / Right', '10 seconds'],
+        ['Ctrl + Left / Right', '5 minutes'], ['0-9', 'jump to 0% ... 90%'], ['Home', 'start again from the beginning'], ['PgUp / PgDn', 'next / previous episode']]],
+      ['Watching live TV', [['Up / Down', 'next / previous channel'], ['0-9', 'channel number'], ['Space', 'pause / back to live']]],
+      ['Watching, always', [['Up / Down (movies), + / -', 'volume'], ['M', 'mute'], ['A / S', 'audio track / subtitles'], ['R', 'picture: fit, fill, stretch'],
+        ['F', 'favorite'], ['V', 'open in VLC'], ['Esc', 'back to the list']]]
+    ],
     cantPlay: 'Cannot play this video here. Press V to open it in VLC.',
 
     mapKey: function (k, e) {
