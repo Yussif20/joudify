@@ -36,6 +36,10 @@ DROP_TAGS.forEach((t) => {
   html = html.replace(new RegExp('[ \\t]*' + tag.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '\\r?\\n'), '');
 });
 html = html.split('src="icon.png"').join('src="largeIcon.png"');   /* icon.png is only 80 px on the TV */
+/* webOS loads the app from file://, where old Chromium does not count the app's own files as 'self' */
+const csp = html.match(/content="(default-src[^"]*)"/);
+if (!csp) throw new Error('index.html: CSP not found');
+html = html.replace(csp[1], csp[1].split("'self'").join("'self' file:").replace(' iptv-file:', ''));
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 
 if (!fs.existsSync(path.join(OUT, 'config.js'))) {
