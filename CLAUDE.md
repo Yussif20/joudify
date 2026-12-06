@@ -60,6 +60,9 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
     npm test           ES5 check + end-to-end tests (real Electron against test/mock.js)
     node test/run.js grid m3u     run some test groups; screenshots land in test/out/
 
+The tests open real windows. Moving the real mouse over them while they run can fail the
+mouse and lock groups (the app reacts to it, correctly); re-run that group if so.
+
     npm run media      generate the sample videos the tests need (git-ignored, needs ffmpeg)
     npm run dist       build distMy IPTV Setup.exe (per-user NSIS installer, electron-builder)
     npm run dist:portable   build distMy IPTV.exe (single file, no install)

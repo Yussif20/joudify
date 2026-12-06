@@ -296,7 +296,8 @@ tests.mouse = async () => {
   const t = await launch(); await login(t);
   await t.pg.click('#items .row >> nth=2'); await t.pg.waitForSelector('#player:not(.hidden)');
   check('one click opens a channel', await t.playing());
-  await sleep(4800); check('overlay hides when idle', !(await t.pg.isVisible('#osd')));
+  // waits rather than sleeps: the real mouse passing over the test window wakes the overlay
+  check('overlay hides when idle', await t.pg.waitForFunction(() => document.getElementById('osd').classList.contains('hidden'), null, { timeout: 25000 }).then(() => true, () => false));
   await t.pg.mouse.move(300, 300); await t.pg.mouse.move(320, 320); await sleep(350);
   check('mouse move shows the overlay', await t.pg.isVisible('#osd'));
   await t.pg.click('[data-a=mute]'); check('mute button', await t.ev(() => document.getElementById('video').muted));

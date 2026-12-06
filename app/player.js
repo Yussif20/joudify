@@ -436,7 +436,7 @@
     }
     return null;
   }
-  var drag = null, lastMove = 0;
+  var drag = null, lastMove = 0, lastX = -1, lastY = -1;
   $('ctl').addEventListener('click', function (e) {
     var a = attrUp(e, 'data-a', $('ctl'));
     e.stopPropagation();
@@ -468,10 +468,14 @@
   $('bar').addEventListener('mouseleave', function () { show($('barTip'), false); });
   $('bar').addEventListener('click', function (e) { e.stopPropagation(); });
   document.addEventListener('mousemove', function (e) {
+    /* a browser also sends moves when the page changes under a still pointer: track the
+       real position all the time (not only while playing) so those can be told apart */
+    var moved = e.screenX !== lastX || e.screenY !== lastY;
+    lastX = e.screenX; lastY = e.screenY;
     if (!pl.active || A.locked) return;
     if (drag === 'vol') setVolume(ratioIn($('vol'), e));
     else if (drag === 'seek') seekTo(ratioIn($('barTrack'), e));
-    else if (Date.now() - lastMove > 250) { lastMove = Date.now(); showOsd(); }
+    else if (moved && Date.now() - lastMove > 250) { lastMove = Date.now(); showOsd(); }
   });
   document.addEventListener('mouseup', function () { drag = null; });
   $('pmenu').addEventListener('click', function (e) {
