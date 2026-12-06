@@ -1,0 +1,123 @@
+/* Platform module, PC (Electron) version.
+   Everything that differs between the PC and the TV lives here. The TV build
+   ships its own platform.js with the same shape (native playback, remote keys). */
+(function () {
+  'use strict';
+  var A = window.IPTV = window.IPTV || {};
+  var B = window.pcBridge || null;
+
+  /* keyboard key -> name of an app key in IPTV.K */
+  var KEYMAP = {
+    8: 'BACK', 70: 'YELLOW', 72: 'BLUE', 32: 'PAUSE', 77: 'MUTE',
+    187: 'VOLUP', 107: 'VOLUP', 189: 'VOLDN', 109: 'VOLDN',
+    65: 'RED', 83: 'GREEN', 82: 'ASPECT', 86: 'EXT'
+  };
+
+  function names(list) {
+    var out = [], i, t;
+    for (i = 0; i < (list ? list.length : 0); i++) {
+      t = list[i];
+      out.push(String(t.name || t.lang || ('Track ' + (i + 1))) + (t.name && t.lang && t.name !== t.lang ? ' (' + t.lang + ')' : ''));
+    }
+    return out;
+  }
+
+  function hlsEngine(video, url, played, onFatal) {
+    var H = window.Hls, h = new H(), dead = false, ready = false, mediaTries = 0, netTries = 0, timer = null;
+    h.on(H.Events.MANIFEST_PARSED, function () { ready = true; });
+    h.on(H.Events.ERROR, function (ev, d) {
+      if (dead || !d || !d.fatal) return;
+      if (d.type === H.ErrorTypes.MEDIA_ERROR && mediaTries < 2) { mediaTries++; h.recoverMediaError(); return; }
+      if (d.type === H.ErrorTypes.NETWORK_ERROR && ready && played() && netTries < 3) {
+        netTries++;
+        clearTimeout(timer);
+        timer = setTimeout(function () { if (!dead) h.startLoad(); }, 1500 * netTries);
+        return;
+      }
+      onFatal();
+    });
+    h.on(H.Events.FRAG_BUFFERED, function () { netTries = 0; });
+    h.loadSource(url);
+    h.attachMedia(video);
+    return {
+      destroy: function () { dead = true; clearTimeout(timer); try { h.destroy(); } catch (e) {} },
+      audio: function () { return names(h.audioTracks); },
+      audioSel: function () { return h.audioTrack; },
+      setAudio: function (i) { h.audioTrack = i; },
+      subs: function () { return names(h.subtitleTracks); },
+      subSel: function () { return h.subtitleTrack; },
+      setSub: function (i) { h.subtitleDisplay = i >= 0; h.subtitleTrack = i; }
+    };
+  }
+
+  function tsEngine(video, url, onFatal) {
+    var M = window.mpegts, dead = false;
+    var p = M.createPlayer({ type: 'mpegts', isLive: true, url: url });
+    p.on(M.Events.ERROR, function () { if (!dead) onFatal(); });
+    p.attachMediaElement(video);
+    p.load();
+    return {
+      destroy: function () {
+        dead = true;
+        try { p.pause(); p.unload(); p.detachMediaElement(); p.destroy(); } catch (e) {}
+      }
+    };
+  }
+
+  var fullscreen = false;
+  if (B && B.onFullscreen) B.onFullscreen(function (v) { fullscreen = v; });
+
+  A.plat = {
+    name: 'pc',
+    clickOpens: true,        /* one click opens an item (TV pointer: select, then open) */
+    hasVolume: true,         /* the app has its own volume control */
+    hasExternal: !!B,        /* can hand a stream to an external player */
+    hasFullscreen: !!B,
+    showPassword: false,
+    canPickFile: !!window.FileReader,
+    formats: ['m3u8', 'ts'], /* live engines this platform can try */
+    label: { fav: 'F', hide: 'H', page: 'PgUp / PgDn', back: 'Esc', ok: 'Enter', audio: 'A', subs: 'S', aspect: 'R', ext: 'V' },
+    favHelp: 'Press F on any channel, movie or series to add it.',
+    tabsHint: '  ·  <b>F11</b> full screen',
+    cantPlay: 'Cannot play this video here. Press V to open it in VLC.',
+
+    mapKey: function (k, e) {
+      if (e.ctrlKey || e.altKey || e.metaKey) return k;
+      return KEYMAP[k] ? A.K[KEYMAP[k]] : k;
+    },
+
+    /* Keys the platform handles itself. Returns true when the key was used. */
+    ownKey: function (k) {
+      if (!B) return false;
+      if (k === 122) { B.toggleFullscreen(); return true; }                 /* F11 */
+      if (k === 27 && fullscreen) { B.toggleFullscreen(); return true; }    /* Esc leaves full screen first */
+      return false;
+    },
+
+    /* Returns an engine object, or null to play with the plain <video> element. */
+    createEngine: function (video, url, fmt, live, played, onFatal) {
+      if (window.mpegts && window.mpegts.LoggingControl) window.mpegts.LoggingControl.enableAll = false;
+      if (fmt === 'm3u8' && window.Hls && window.Hls.isSupported()) return hlsEngine(video, url, played, onFatal);
+      if (fmt === 'ts' && live && window.mpegts && window.mpegts.isSupported()) return tsEngine(video, url, onFatal);
+      return null;
+    },
+
+    openExternal: function (url, cb) {
+      if (!B) return cb(false);
+      B.openInVlc(url).then(cb, function () { cb(false); });
+    },
+    externalName: 'VLC',
+    toggleFullscreen: function () { if (B) B.toggleFullscreen(); },
+    exit: function () { try { window.close(); } catch (e) {} },
+
+    /* The account list holds passwords, so on the PC it is kept encrypted by the OS. */
+    loadAccounts: function (cb) {
+      if (!B) { cb(localStorage.getItem('iptv.accounts')); return; }
+      B.vaultGet().then(cb, function () { cb(null); });
+    },
+    saveAccounts: function (str) {
+      if (!B) { try { localStorage.setItem('iptv.accounts', str); } catch (e) {} return; }
+      B.vaultSet(str);
+    }
+  };
+})();

@@ -1,0 +1,129 @@
+/* My IPTV - shared helpers and state.
+   Plain ES5 on purpose so the same files also run on older webOS versions. */
+(function () {
+  'use strict';
+  var A = window.IPTV = window.IPTV || {};
+
+  A.K = {
+    LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, ESC: 27,
+    RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406,
+    PLAY: 415, PAUSE: 19, STOP: 413, FF: 417, RW: 412, CHUP: 33, CHDN: 34, HOME: 36, END: 35,
+    MUTE: 1001, VOLUP: 1002, VOLDN: 1003, ASPECT: 1004, EXT: 1005
+  };
+  A.TABS = [
+    { id: 'live', name: 'Live TV' },
+    { id: 'vod', name: 'Movies' },
+    { id: 'series', name: 'Series' },
+    { id: 'fav', name: 'Favorites' },
+    { id: 'search', name: 'Search' },
+    { id: 'settings', name: 'Settings' }
+  ];
+  A.TEST = /[?&]test=1/.test(location.search);
+
+  A.$ = function (id) { return document.getElementById(id); };
+  A.esc = function (s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  A.show = function (el, on) { if (on) el.classList.remove('hidden'); else el.classList.add('hidden'); };
+  A.setCls = function (el, name, on) { if (on) el.classList.add(name); else el.classList.remove(name); };
+  /* innerHTML only when the markup really changed (keeps images from reloading) */
+  A.setHtml = function (el, html) { if (el._h !== html) { el.innerHTML = html; el._h = html; } };
+  A.toArr = window.IPTV_PARSE.toArr;
+  A.trim = window.IPTV_PARSE.trim;
+  A.hash = window.IPTV_PARSE.hash;
+  A.imgUrl = function (u) { return /^(https?:\/\/|data:image\/)/i.test(u || '') ? u : ''; };
+  A.fmtTime = function (s) {
+    s = Math.max(0, Math.floor(s || 0));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x;
+  };
+  A.clock = function (ms) {
+    var d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  };
+
+  /* ---------- toast ---------- */
+  var toastTimer = null;
+  A.toast = function (msg) {
+    var t = A.$('toast');
+    t.textContent = msg; A.show(t, true);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { A.show(t, false); }, 3000);
+  };
+
+  /* ---------- storage ---------- */
+  var warnedFull = false;
+  A.store = {
+    get: function (k, d) {
+      try { var v = localStorage.getItem('iptv.' + k); return v == null ? d : JSON.parse(v); }
+      catch (e) { return d; }
+    },
+    set: function (k, v) {
+      try { localStorage.setItem('iptv.' + k, JSON.stringify(v)); }
+      catch (e) { if (!warnedFull) { warnedFull = true; A.toast('Could not save: storage on this device is full'); } }
+    },
+    del: function (k) { try { localStorage.removeItem('iptv.' + k); } catch (e) {} }
+  };
+
+  /* ---------- settings (stored values on top of defaults) ---------- */
+  var DEFAULTS = { autoLast: true, showHidden: false, fmt: 'm3u8', grid: true, vol: 1, muted: false, aspect: 'fit' };
+  A.settings = (function () {
+    var s = A.store.get('settings', null) || {}, out = {}, k;
+    for (k in DEFAULTS) if (DEFAULTS.hasOwnProperty(k)) out[k] = s[k] === undefined || typeof s[k] !== typeof DEFAULTS[k] ? DEFAULTS[k] : s[k];
+    return out;
+  })();
+  A.saveSettings = function () { A.store.set('settings', A.settings); };
+
+  /* ---------- per-account data: favorites, hidden categories, positions ---------- */
+  var USER_KEYS = ['favs', 'hidden', 'pos', 'last', 'recent'];
+  function emptyUser() { return { favs: [], hidden: { live: {}, vod: {}, series: {} }, pos: {}, last: null, recent: [] }; }
+  A.user = emptyUser();
+  A.userId = '';
+  A.favIdx = {};
+  A.itemKey = function (it) { return it.t + ':' + it.id; };
+  A.rebuildFavIdx = function () {
+    A.favIdx = {};
+    for (var i = 0; i < A.user.favs.length; i++) A.favIdx[A.itemKey(A.user.favs[i])] = 1;
+  };
+  A.loadUser = function (id) {
+    var u = emptyUser(), i, k, v, t = ['live', 'vod', 'series'];
+    A.userId = id;
+    for (i = 0; i < USER_KEYS.length; i++) {
+      k = USER_KEYS[i]; v = A.store.get('u.' + id + '.' + k, null);
+      if (v != null && typeof v === typeof u[k] && (v instanceof Array) === (u[k] instanceof Array)) u[k] = v;
+      else if (k === 'last' && v) u.last = v;
+    }
+    for (i = 0; i < t.length; i++) if (!u.hidden[t[i]] || typeof u.hidden[t[i]] !== 'object') u.hidden[t[i]] = {};
+    A.user = u;
+    A.rebuildFavIdx();
+  };
+  A.saveUser = function (k) { if (A.userId) A.store.set('u.' + A.userId + '.' + k, A.user[k]); };
+  A.dropUser = function (id) { for (var i = 0; i < USER_KEYS.length; i++) A.store.del('u.' + id + '.' + USER_KEYS[i]); };
+  A.itemCopy = function (it) {
+    var o = { t: it.t, id: it.id, n: it.n, c: it.c, i: it.i, x: it.x };
+    if (it.u) o.u = it.u;
+    if (it.m) o.m = it.m;
+    return o;
+  };
+
+  /* ---------- UI state ---------- */
+  A.ui = { screen: 'login', tab: 0, zone: 'tabs', st: {}, sub: null, backAt: 0 };
+  A.resetLists = function () {
+    for (var i = 0; i < A.TABS.length; i++) {
+      A.ui.st[A.TABS[i].id] = { catSel: 0, catTop: 0, itemSel: 0, itemTop: 0, cats: [], items: [] };
+    }
+    A.ui.sub = null;
+  };
+  A.resetLists();
+  /* bumped whenever row content changes without the list itself changing */
+  A.ver = 0;
+  A.touch = function () { A.ver++; };
+
+  document.body.className += ' plat-' + A.plat.name;
+  /* hide broken logos and posters */
+  document.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'IMG') t.style.visibility = 'hidden';
+  }, true);
+})();

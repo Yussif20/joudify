@@ -1,0 +1,328 @@
+/* View model and rendering for the main screen: tabs, categories, list / grid,
+   details, the EPG strip and the hint bar. */
+(function () {
+  'use strict';
+  var A = window.IPTV, $ = A.$, esc = A.esc, show = A.show, setHtml = A.setHtml, P = A.plat, ui = A.ui;
+  var COLS = 7, GROWS = 3;
+  var TYPE_LABEL = { live: 'Live', vod: 'Movie', series: 'Series', episode: 'Episode' };
+  var V = A.V = { COLS: COLS, GROWS: GROWS };
+
+  function curTab() { return A.TABS[ui.tab].id; }
+  function isLib(id) { return id === 'live' || id === 'vod' || id === 'series'; }
+  function subKind() { return ui.sub ? ui.sub.kind : ''; }
+  function hasLeft(id) { var k = subKind(); return k ? k === 'episodes' : id !== 'settings'; }
+  function anyHidden(type) { var h = A.user.hidden[type], k; for (k in h) if (h.hasOwnProperty(k)) return true; return false; }
+  function viewState() { return ui.sub ? ui.sub : ui.st[curTab()]; }
+  function viewItems() { return viewState().items; }
+  function catState() { return ui.sub && ui.sub.cats ? ui.sub : ui.st[curTab()]; }
+  function gridOn(id) { return !ui.sub && A.settings.grid && (id === 'vod' || id === 'series'); }
+  function epgOn(id) { return !ui.sub && id === 'live' && A.isXtream(); }
+  function rowsFor(id) {
+    if (subKind() === 'episodes' && ui.sub.info) return 7;
+    return epgOn(id) ? 8 : 9;
+  }
+  V.curTab = curTab; V.isLib = isLib; V.hasLeft = hasLeft; V.viewState = viewState; V.viewItems = viewItems;
+  V.catState = catState; V.gridOn = gridOn; V.rowsFor = rowsFor;
+  V.query = function () { return A.trim($('q').value).toLowerCase(); };
+
+  /* ---------- view model ---------- */
+  function buildCats(id) {
+    var s = ui.st[id], out = [], i, d, h;
+    if (isLib(id)) {
+      out.push({ id: '*', name: 'All' });
+      d = A.data[id];
+      if (d) for (i = 0; i < d.cats.length; i++) {
+        h = !!A.user.hidden[id][d.cats[i].id];
+        if (h && !A.settings.showHidden) continue;
+        out.push({ id: d.cats[i].id, name: d.cats[i].name, hidden: h });
+      }
+    } else if (id === 'fav') {
+      out = [{ id: '*', name: 'All favorites' }, { id: 'recent', name: 'Recently watched' }, { id: 'live', name: 'Live TV' },
+             { id: 'vod', name: 'Movies' }, { id: 'series', name: 'Series' }];
+    } else if (id === 'search') {
+      out = [{ id: '*', name: 'All' }, { id: 'live', name: 'Live TV' }, { id: 'vod', name: 'Movies' }, { id: 'series', name: 'Series' }];
+    }
+    s.cats = out;
+    if (s.catSel >= out.length) s.catSel = Math.max(0, out.length - 1);
+  }
+
+  function settingsRows() {
+    var S = A.settings, rows = [
+      { set: 'autoLast', n: 'Open the last channel when the app starts', v: S.autoLast ? 'On' : 'Off' },
+      { set: 'grid', n: 'Movies and series view', v: S.grid ? 'Posters' : 'List' },
+      { set: 'showHidden', n: 'Show hidden categories (to un-hide them)', v: S.showHidden ? 'On' : 'Off' }
+    ];
+    if (A.isXtream()) rows.push({ set: 'fmt', n: 'Live stream format', v: S.fmt === 'ts' ? 'MPEG-TS' : 'HLS' });
+    rows.push({ set: 'reload', n: 'Reload channel lists from the server', v: '' });
+    rows.push({ set: 'accounts', n: 'Accounts and playlists', v: A.accounts.length + ' saved' });
+    rows.push({ set: 'info', n: A.accountInfo, v: '' });
+    return rows;
+  }
+
+  function searchItems(catId) {
+    var q = V.query(), out = [], types = ['live', 'vod', 'series'], t, i, arr, it;
+    if (q.length < 2) return out;
+    for (t = 0; t < types.length; t++) {
+      if (catId !== '*' && catId !== types[t]) continue;
+      if (!A.data[types[t]]) continue;
+      arr = A.data[types[t]].items;
+      for (i = 0; i < arr.length; i++) {
+        it = arr[i];
+        if (it.l === undefined) it.l = it.n.toLowerCase();
+        if (it.l.indexOf(q) >= 0) { out.push(it); if (out.length >= 500) return out; }
+      }
+    }
+    return out;
+  }
+
+  function buildItems(id) {
+    var s = ui.st[id], cat = s.cats[s.catSel], out = [], i, d, hid, f = A.user.favs;
+    if (isLib(id)) {
+      d = A.data[id];
+      if (d && cat) {
+        if (cat.id !== '*') out = d.byCat[cat.id] || [];
+        else if (A.settings.showHidden || !anyHidden(id)) out = d.items;
+        else { hid = A.user.hidden[id]; for (i = 0; i < d.items.length; i++) if (!hid[d.items[i].c]) out.push(d.items[i]); }
+      }
+    } else if (id === 'fav') {
+      if (cat && cat.id === 'recent') out = A.user.recent.slice(0);
+      else for (i = 0; i < f.length; i++) if (!cat || cat.id === '*' || cat.id === f[i].t) out.push(f[i]);
+    } else if (id === 'search') {
+      out = searchItems(cat ? cat.id : '*');
+    } else if (id === 'settings') {
+      out = settingsRows();
+    }
+    s.items = out;
+    if (s.itemSel >= out.length) s.itemSel = Math.max(0, out.length - 1);
+  }
+
+  function rebuild(id, resetItems) {
+    var s = ui.st[id];
+    buildCats(id);
+    if (resetItems) { s.itemSel = 0; s.itemTop = 0; }
+    buildItems(id);
+  }
+  V.buildCats = buildCats; V.buildItems = buildItems; V.rebuild = rebuild;
+
+  /* ---------- sub views: episodes, movie details, accounts ---------- */
+  V.buildSubItems = function (sub) {
+    var cat = sub.cats[sub.catSel], out = [], i;
+    for (i = 0; i < sub.all.length; i++) if (!cat || cat.id === '*' || sub.all[i].se === cat.id) out.push(sub.all[i]);
+    sub.items = out;
+    if (sub.itemSel >= out.length) sub.itemSel = Math.max(0, out.length - 1);
+  };
+  V.detailButtons = function (sub) {
+    var p = A.user.pos[A.itemKey(sub.item)], out = [];
+    if (p && p.s > 60) out.push({ act: 'resume', n: 'Resume from ' + A.fmtTime(p.s) });
+    out.push({ act: 'play', n: out.length ? 'Play from the start' : 'Play' });
+    out.push({ act: 'fav', n: A.favIdx[A.itemKey(sub.item)] ? 'Remove from favorites' : 'Add to favorites' });
+    sub.items = out;
+    if (sub.itemSel >= out.length) sub.itemSel = out.length - 1;
+  };
+  V.accountRows = function (sub) {
+    var out = [], i, a;
+    for (i = 0; i < A.accounts.length; i++) {
+      a = A.accounts[i];
+      out.push({ set: 'acc', acc: a, n: a.name, v: a === A.account ? 'Active' : (a.kind === 'm3u' ? 'Playlist' : 'Xtream') });
+    }
+    out.push({ set: 'addAcc', n: 'Add another account or playlist', v: '' });
+    out.push({ set: 'delAcc', n: 'Remove the active one from this device (log out)', v: '' });
+    sub.items = out;
+    if (sub.itemSel >= out.length) sub.itemSel = out.length - 1;
+  };
+
+  /* ---------- rendering ---------- */
+  function win(state, selKey, topKey, len, rows) {
+    var sel = state[selKey], top = state[topKey];
+    if (sel < top) top = sel;
+    if (sel >= top + rows) top = sel - rows + 1;
+    if (top > len - rows) top = len - rows;
+    if (top < 0) top = 0;
+    state[topKey] = top;
+    return top;
+  }
+  function winGrid(vs, len) {
+    var selRow = Math.floor(vs.itemSel / COLS), topRow = Math.floor(vs.itemTop / COLS), rows = Math.ceil(len / COLS);
+    if (selRow < topRow) topRow = selRow;
+    if (selRow >= topRow + GROWS) topRow = selRow - GROWS + 1;
+    if (topRow > rows - GROWS) topRow = rows - GROWS;
+    if (topRow < 0) topRow = 0;
+    vs.itemTop = topRow * COLS;
+    return vs.itemTop;
+  }
+
+  function catRow(c, i, sel, foc) {
+    return '<div class="row' + (sel ? ' sel' : '') + (sel && foc ? ' foc' : '') + (c.hidden ? ' dim' : '') +
+      '" data-i="' + i + '"><span class="nm" dir="auto">' + esc(c.name) + '</span>' +
+      (c.hidden ? '<span class="badge">hidden</span>' : '') + '</div>';
+  }
+  function itemRow(it, i, mixed, nums) {
+    var img = A.imgUrl(it.i);
+    if (it.set || it.act) {
+      return '<div class="row' + (it.set === 'info' ? ' info' : '') + '" data-i="' + i + '"><span class="nm" dir="auto">' +
+        esc(it.n) + '</span><span class="val">' + esc(it.v || '') + '</span></div>';
+    }
+    return '<div class="row" data-i="' + i + '">' +
+      (nums && it.m ? '<span class="no">' + esc(it.m) + '</span>' : '') +
+      (img ? '<img src="' + esc(img) + '">' : '<span class="noimg"></span>') +
+      '<span class="nm" dir="auto">' + esc(it.st && mixed ? it.st + '  ·  ' + it.n : it.n) + '</span>' +
+      (mixed ? '<span class="badge">' + TYPE_LABEL[it.t] + '</span>' : '') +
+      (A.favIdx[A.itemKey(it)] ? '<span class="star">&#9733;</span>' : '') + '</div>';
+  }
+  function cell(it, i) {
+    var img = A.imgUrl(it.i);
+    return '<div class="cell" data-i="' + i + '"><div class="ph">' +
+      (img ? '<img src="' + esc(img) + '">' : '<span class="phname" dir="auto">' + esc(it.n) + '</span>') +
+      (it.r ? '<span class="rate">&#9733; ' + esc(it.r) + '</span>' : '') +
+      (A.favIdx[A.itemKey(it)] ? '<span class="cstar">&#9733;</span>' : '') +
+      '</div><div class="ct" dir="auto">' + esc(it.n) + '</div></div>';
+  }
+
+  function metaLine(info) {
+    var p = [];
+    if (info.year) p.push(esc(info.year));
+    if (info.dur) p.push(esc(info.dur));
+    if (info.rating && parseFloat(info.rating) > 0) p.push('&#9733; ' + esc(info.rating));
+    if (info.genre) p.push(esc(info.genre));
+    return p.join('  ·  ');
+  }
+  function detailHtml(sub) {
+    var info = sub.info || {}, img = info.img || A.imgUrl(sub.item.i), h, i, b;
+    h = '<div class="detail"><div class="dposter">' + (img ? '<img src="' + esc(img) + '">' : '') + '</div><div class="dbody">' +
+      '<div class="dtitle" dir="auto">' + esc(sub.item.n) + '</div>' +
+      '<div class="dmeta">' + (sub.loading ? 'Loading details...' : metaLine(info)) + '</div>' +
+      '<div class="dplot" dir="auto">' + esc(info.plot || '') + '</div>' +
+      '<div class="dcast" dir="auto">' + (info.director ? 'Director: ' + esc(info.director) + '<br>' : '') + (info.cast ? 'Cast: ' + esc(info.cast) : '') + '</div>' +
+      '<div class="dbtns">';
+    for (i = 0; i < sub.items.length; i++) {
+      b = i === sub.itemSel;
+      h += '<div class="dbtn' + (b ? ' sel' : '') + (b && ui.zone === 'items' ? ' foc' : '') + '" data-i="' + i + '">' + esc(sub.items[i].n) + '</div>';
+    }
+    return h + '</div></div></div>';
+  }
+
+  function emptyText(id) {
+    var k = subKind(), w;
+    if (k === 'episodes') return ui.sub.loading ? 'Loading episodes...' : 'No episodes found';
+    if (isLib(id)) return A.loading(id) ? 'Loading...' : (A.data[id] ? 'Nothing in this category' : 'Could not load. Open Settings > Reload channel lists.');
+    if (id === 'fav') {
+      if (ui.st.fav.cats[ui.st.fav.catSel] && ui.st.fav.cats[ui.st.fav.catSel].id === 'recent') return 'Nothing watched yet.';
+      return 'No favorites yet. ' + P.favHelp;
+    }
+    if (id === 'search') {
+      w = A.loading('live') || A.loading('vod') || A.loading('series');
+      if (V.query().length < 2) return 'Type at least 2 letters to search';
+      return w ? 'Loading lists...' : 'No results';
+    }
+    return '';
+  }
+
+  function hintText(id) {
+    var L = P.label, k = subKind();
+    var y = L.fav ? '<b>' + L.fav + '</b>' : '<span class="k-y">&#9632; Yellow</span>';
+    var b = L.hide ? '<b>' + L.hide + '</b>' : '<span class="k-b">&#9632; Blue</span>';
+    var pg = '<b>' + L.page + '</b>', bk = '<b>' + L.back + '</b>', ok = '<b>OK</b>';
+    if (k === 'detail') return ok + ' select  ·  <b>Left / Right</b> choose  ·  ' + y + ' favorite  ·  ' + bk;
+    if (k === 'accounts') return ok + ' switch / select  ·  ' + bk;
+    if (ui.zone === 'cats' && k === 'episodes') return ok + ' open season  ·  ' + bk;
+    if (ui.zone === 'cats' && isLib(id)) return ok + ' open  ·  ' + b + ' hide / un-hide category  ·  ' + pg + ' page';
+    if (ui.zone === 'items' && id === 'live' && !k) return ok + ' watch  ·  ' + y + ' favorite  ·  <b>0-9</b> channel number  ·  ' + pg + ' page  ·  ' + bk;
+    if (ui.zone === 'items' && id !== 'settings') return ok + ' ' + (k ? 'play' : 'open') + '  ·  ' + y + ' favorite  ·  ' + pg + ' page  ·  ' + bk;
+    if (ui.zone === 'input') return ok + ' type with the keyboard  ·  <b>Down</b> filters and results';
+    if (ui.zone === 'tabs') return '<b>Left / Right</b> switch section  ·  <b>Down</b> enter  ·  ' + bk + ' twice to exit' + (P.tabsHint || '');
+    return ok + ' select  ·  ' + bk;
+  }
+
+  /* ---------- EPG / series info strip above the list ---------- */
+  var stripFor = null, epgTimer = null;
+  function epgHtml(list) {
+    var e = A.epgNow(list);
+    if (!e.now && !e.next) return '<span class="dimtxt">No programme information</span>';
+    return (e.now ? '<b>Now</b> ' + esc(e.now.title) + ' <span class="dimtxt">' + A.clock(e.now.s) + ' - ' + A.clock(e.now.e) + '</span>' : '') +
+      (e.next ? '<span class="sep"></span><b>Next</b> ' + esc(e.next.title) + ' <span class="dimtxt">' + A.clock(e.next.s) + '</span>' : '');
+  }
+  function updateStrip(id) {
+    var el = $('strip'), sub = ui.sub, it, cached;
+    if (sub && sub.kind === 'episodes' && sub.info) {
+      show(el, true); el.className = 'tall'; stripFor = null;
+      setHtml(el, '<div class="smeta">' + metaLine(sub.info) + '</div><div class="splot" dir="auto">' + esc(sub.info.plot || '') + '</div>');
+      return;
+    }
+    if (!epgOn(id)) { show(el, false); stripFor = null; clearTimeout(epgTimer); return; }
+    show(el, true); el.className = '';
+    it = viewItems()[viewState().itemSel];
+    if (!it) { setHtml(el, ''); stripFor = null; return; }
+    cached = A.epgPeek(it);
+    if (cached) { stripFor = it; clearTimeout(epgTimer); setHtml(el, epgHtml(cached)); return; }
+    if (stripFor === it) return;
+    stripFor = it;
+    setHtml(el, '<span class="dimtxt">&nbsp;</span>');
+    clearTimeout(epgTimer);
+    epgTimer = setTimeout(function () {
+      A.epg(it, function (list) { if (stripFor === it && ui.screen === 'main') setHtml($('strip'), epgHtml(list)); });
+    }, 300);
+  }
+
+  function renderItems(id, list, vs, mixed) {
+    var box = $('items'), grid = gridOn(id), rows = rowsFor(id), top, end, h = '', i, sig, foc = ui.zone === 'items', kids;
+    if (subKind() === 'detail') { box.className = ''; box._list = null; setHtml(box, detailHtml(ui.sub)); return; }
+    if (!list.length) { box.className = ''; box._list = null; setHtml(box, '<div class="empty">' + esc(emptyText(id)) + '</div>'); return; }
+    if (grid) top = winGrid(vs, list.length); else top = win(vs, 'itemSel', 'itemTop', list.length, rows);
+    end = Math.min(list.length, top + (grid ? COLS * GROWS : rows));
+    sig = [A.ver, top, end, mixed ? 1 : 0, grid ? 1 : 0].join(',');
+    if (box._list !== list || box._sig !== sig) {
+      for (i = top; i < end; i++) h += grid ? cell(list[i], i) : itemRow(list[i], i, mixed, id === 'live' && !ui.sub);
+      box.className = grid ? 'grid' : '';
+      box.innerHTML = h; box._h = null; box._list = list; box._sig = sig;
+    }
+    /* selection only toggles classes, so logos are not reloaded on every key */
+    kids = box.children;
+    for (i = 0; i < kids.length; i++) {
+      A.setCls(kids[i], 'sel', top + i === vs.itemSel);
+      A.setCls(kids[i], 'foc', foc && top + i === vs.itemSel);
+    }
+  }
+
+  function render() {
+    if (ui.screen !== 'main') return;
+    var id = curTab(), s = ui.st[id], cs = catState(), h = '', i, top, end, list, vs, cat, mixed, head, k = subKind();
+
+    for (i = 0; i < A.TABS.length; i++) {
+      h += '<div class="tab' + (i === ui.tab ? ' cur' : '') + (ui.zone === 'tabs' && i === ui.tab ? ' foc' : '') +
+        '" data-tab="' + i + '">' + A.TABS[i].name + '</div>';
+    }
+    setHtml($('tabs'), h);
+
+    A.setCls(document.body, 'noleft', !hasLeft(id));
+    $('searchBox').className = (id === 'search' && !k ? '' : 'hidden') + (ui.zone === 'input' ? ' foc' : '');
+
+    /* categories (or seasons) */
+    $('catsHead').textContent = k === 'episodes' ? 'Seasons' : (id === 'search' ? 'Search in' : (id === 'fav' ? 'Show' : 'Categories'));
+    h = '';
+    top = win(cs, 'catSel', 'catTop', cs.cats.length, 9);
+    end = Math.min(cs.cats.length, top + 9);
+    for (i = top; i < end; i++) h += catRow(cs.cats[i], i, i === cs.catSel, ui.zone === 'cats');
+    setHtml($('cats'), h);
+
+    /* items */
+    list = viewItems(); vs = viewState();
+    cat = s.cats[s.catSel];
+    mixed = !ui.sub && (id === 'fav' || id === 'search');
+    if (ui.sub) head = ui.sub.title;
+    else if (id === 'settings') head = 'Settings';
+    else head = (cat ? cat.name : '') + (list.length ? '  ·  ' + list.length : '');
+    $('itemsHead').textContent = head;
+
+    updateStrip(id);
+    renderItems(id, list, vs, mixed);
+    setHtml($('hint'), hintText(id));
+  }
+  V.render = render;
+
+  /* a list was refreshed in the background */
+  A.onRefresh = function (type) {
+    var id = curTab();
+    if (ui.sub) return;
+    if (id === type || id === 'search') { rebuild(id, false); A.touch(); render(); }
+  };
+})();

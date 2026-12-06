@@ -1,0 +1,350 @@
+/* Actions and input for the main screen: keys, pointer, channel numbers. */
+(function () {
+  'use strict';
+  var A = window.IPTV, $ = A.$, show = A.show, P = A.plat, K = A.K, ui = A.ui, V = A.V;
+
+  /* ---------- tabs ---------- */
+  function switchTab(i) {
+    if (i < 0 || i >= A.TABS.length) return;
+    ui.tab = i; ui.sub = null;
+    var id = V.curTab(), gen = A.gen;
+    V.rebuild(id, false);
+    if (V.isLib(id) && !A.data[id]) {
+      A.loadType(id, function (err) {
+        if (gen !== A.gen) return;
+        if (err) A.toast(err);
+        V.rebuild(id, true);
+        if (id === 'live') A.attachLastList();
+        V.render();
+      });
+    } else if (id === 'search') {
+      A.loadAll(function () { if (gen === A.gen && V.curTab() === 'search' && !ui.sub) { V.rebuild('search', false); V.render(); } });
+    }
+    V.render();
+  }
+  A.switchTab = switchTab;
+
+  /* ---------- favorites / hidden ---------- */
+  A.toggleFav = function (it) {
+    var f = A.user.favs, k, i;
+    if (!it || it.set || it.act || it.t === 'episode') return;
+    k = A.itemKey(it);
+    if (A.favIdx[k]) {
+      for (i = f.length - 1; i >= 0; i--) if (A.itemKey(f[i]) === k) f.splice(i, 1);
+      A.toast('Removed from favorites');
+    } else {
+      f.push(A.itemCopy(it));
+      A.toast('Added to favorites');
+    }
+    A.saveUser('favs');
+    A.rebuildFavIdx();
+    A.touch();
+  };
+  function toggleHidden(id, cat) {
+    var h = A.user.hidden[id];
+    if (!cat || cat.id === '*') return;
+    if (h[cat.id]) { delete h[cat.id]; A.toast('Category is visible again'); }
+    else { h[cat.id] = 1; A.toast(A.settings.showHidden ? 'Category hidden' : 'Category hidden. Un-hide it from Settings.'); }
+    A.saveUser('hidden');
+    V.rebuild(id, true);
+  }
+
+  /* ---------- sub views ---------- */
+  function closeSub() { ui.sub = null; ui.zone = 'items'; A.touch(); V.render(); }
+
+  function openSeries(it) {
+    var sub = {
+      kind: 'episodes', title: it.n, item: it, info: null, loading: true,
+      cats: [{ id: '*', name: 'All seasons' }], catSel: 0, catTop: 0, all: [], items: [], itemSel: 0, itemTop: 0
+    };
+    ui.sub = sub; ui.zone = 'items'; V.render();
+    A.seriesInfo(it, function (err, d) {
+      var i, best = -1, at = 0, p;
+      if (ui.sub !== sub) return;
+      sub.loading = false;
+      if (err) { A.toast(err); A.touch(); V.render(); return; }
+      sub.info = d.info; sub.all = d.episodes;
+      for (i = 0; i < d.seasons.length; i++) sub.cats.push({ id: d.seasons[i], name: 'Season ' + d.seasons[i] });
+      V.buildSubItems(sub);
+      /* start on the episode watched most recently */
+      for (i = 0; i < sub.items.length; i++) { p = A.user.pos[A.itemKey(sub.items[i])]; if (p && p.at > at) { at = p.at; best = i; } }
+      if (best >= 0) sub.itemSel = best;
+      A.touch(); V.render();
+    });
+  }
+
+  function openDetail(list, idx) {
+    var it = list[idx], sub = { kind: 'detail', title: it.n, item: it, list: list, idx: idx, info: null, loading: true, items: [], itemSel: 0, itemTop: 0 };
+    V.detailButtons(sub);
+    ui.sub = sub; ui.zone = 'items'; V.render();
+    A.vodInfo(it, function (info) {
+      if (ui.sub !== sub) return;
+      sub.loading = false; sub.info = info;
+      V.render();
+    });
+  }
+  function detailAction(sub, b) {
+    if (!b) return;
+    if (b.act === 'fav') { A.toggleFav(sub.item); V.detailButtons(sub); V.render(); return; }
+    A.startPlay(sub.list, sub.idx, { fromStart: b.act === 'play' });
+  }
+
+  /* ---------- settings ---------- */
+  function doSetting(row) {
+    var S = A.settings, i, id, sub;
+    if (row.set === 'autoLast') S.autoLast = !S.autoLast;
+    else if (row.set === 'showHidden') S.showHidden = !S.showHidden;
+    else if (row.set === 'grid') S.grid = !S.grid;
+    else if (row.set === 'fmt') S.fmt = S.fmt === 'ts' ? 'm3u8' : 'ts';
+    else if (row.set === 'reload') {
+      if (A.account.file) { A.toast('This playlist came from a file. Add the file again to update it.'); return; }
+      A.dropCache(A.account.id);
+      A.resetData();
+      for (i = 0; i < A.TABS.length; i++) {
+        id = A.TABS[i].id;
+        if (id !== 'settings') ui.st[id] = { catSel: 0, catTop: 0, itemSel: 0, itemTop: 0, cats: [], items: [] };
+      }
+      A.toast('Lists will reload when you open each section');
+      return;
+    } else if (row.set === 'accounts') {
+      sub = { kind: 'accounts', title: 'Accounts and playlists', items: [], itemSel: Math.max(0, A.accounts.indexOf(A.account)), itemTop: 0 };
+      V.accountRows(sub);
+      ui.sub = sub; ui.zone = 'items'; V.render();
+      return;
+    } else return;
+    A.saveSettings();
+    V.rebuild('settings', false);
+    V.render();
+  }
+
+  function activateItem() {
+    var list = V.viewItems(), vs = V.viewState(), it = list[vs.itemSel], sub = ui.sub;
+    if (!it) return;
+    if (sub && sub.kind === 'detail') return detailAction(sub, it);
+    if (sub && sub.kind === 'accounts') return A.accountAction(it);
+    if (it.set) return doSetting(it);
+    if (it.t === 'series') return openSeries(it);
+    if (it.t === 'vod' && !it.u && A.isXtream()) return openDetail(list, vs.itemSel);
+    A.startPlay(list, vs.itemSel);
+  }
+
+  /* ---------- channel number entry ---------- */
+  var numTimer = null;
+  A.num = { buf: '' };
+  A.digit = function (k) {
+    if (k >= 48 && k <= 57) return k - 48;
+    if (k >= 96 && k <= 105) return k - 96;
+    return null;
+  };
+  A.numCancel = function () { clearTimeout(numTimer); A.num.buf = ''; show($('num'), false); };
+  A.numDigit = function (d) {
+    if (A.num.buf.length >= 5) return;
+    A.num.buf += d;
+    $('num').textContent = A.num.buf;
+    show($('num'), true);
+    clearTimeout(numTimer);
+    numTimer = setTimeout(A.numCommit, 1500);
+  };
+  A.numCommit = function () {
+    var n = parseInt(A.num.buf, 10), hit, s, i;
+    A.numCancel();
+    if (!n) return;
+    if (!A.data.live) { A.toast('The channel list is still loading'); return; }
+    hit = A.channelByNumber(n);
+    if (!hit) { A.toast('No channel ' + n); return; }
+    if (ui.screen === 'player') { A.playChannel(hit); return; }
+    /* in the list: jump to the channel */
+    s = ui.st.live;
+    if (s.cats[s.catSel] && s.cats[s.catSel].id !== '*') { s.catSel = 0; V.buildItems('live'); }
+    for (i = 0; i < s.items.length; i++) if (s.items[i].id === hit.list[hit.idx].id) { s.itemSel = i; ui.zone = 'items'; V.render(); return; }
+    A.playChannel(hit);   /* in a hidden category: just play it */
+  };
+
+  /* ---------- main key handling ---------- */
+  function moveSel(state, key, len, d) {
+    var v = state[key] + d;
+    if (v > len - 1) v = len - 1;
+    if (v < 0) v = 0;
+    if (v === state[key]) return false;
+    state[key] = v; return true;
+  }
+  function enterBody() {
+    var id = V.curTab();
+    if (id === 'search') ui.zone = 'input';
+    else if (!V.hasLeft(id) || ui.sub) ui.zone = 'items';
+    else ui.zone = 'cats';
+  }
+  function catChanged(id, cs) {
+    if (cs === ui.sub) { cs.itemSel = 0; cs.itemTop = 0; V.buildSubItems(cs); }
+    else { cs.itemSel = 0; cs.itemTop = 0; V.buildItems(id); }
+  }
+
+  var searchTimer = null;
+  function runSearch() {
+    var s = ui.st.search;
+    clearTimeout(searchTimer); searchTimer = null;
+    s.itemSel = 0; s.itemTop = 0;
+    V.buildItems('search');
+  }
+
+  function onKeyMain(k) {
+    var id = V.curTab(), s = ui.st[id], q = $('q'), cs = V.catState(), sub = ui.sub, kind = sub ? sub.kind : '';
+    var vs, list, page, d, cols, len, step;
+
+    if (document.activeElement === q) {
+      if (k === K.OK) { q.blur(); if (searchTimer) runSearch(); ui.zone = s.items.length ? 'items' : 'input'; V.render(); return true; }
+      if (k === K.BACK || k === K.ESC) { q.blur(); V.render(); return true; }
+      if (k === K.DOWN) { q.blur(); if (searchTimer) runSearch(); ui.zone = 'cats'; V.render(); return true; }
+      return false;
+    }
+
+    if (A.num.buf) {
+      if (k === K.OK) { A.numCommit(); return true; }
+      if (k === K.BACK || k === K.ESC) { A.numCancel(); return true; }
+    }
+    d = A.digit(k);
+    if (d != null && id === 'live' && !sub && ui.zone !== 'input') { A.numDigit(d); return true; }
+
+    if (ui.zone === 'tabs') {
+      if (k === K.LEFT) { switchTab(ui.tab - 1); return true; }
+      if (k === K.RIGHT) { switchTab(ui.tab + 1); return true; }
+      if (k === K.DOWN || k === K.OK) { enterBody(); V.render(); return true; }
+      if (k === K.BACK || k === K.ESC) {
+        if (Date.now() - ui.backAt < 2500) P.exit();
+        else { ui.backAt = Date.now(); A.toast('Press ' + P.label.back + ' again to exit'); }
+        return true;
+      }
+      return false;
+    }
+
+    if (ui.zone === 'input') {
+      if (k === K.OK) { q.focus(); return true; }
+      if (k === K.UP || k === K.BACK || k === K.ESC) { ui.zone = 'tabs'; V.render(); return true; }
+      if (k === K.DOWN) { ui.zone = 'cats'; V.render(); return true; }
+      if (k === K.RIGHT && s.items.length) { ui.zone = 'items'; V.render(); return true; }
+      return false;
+    }
+
+    if (ui.zone === 'cats') {
+      len = cs.cats.length;
+      step = k === K.CHUP ? -9 : k === K.CHDN ? 9 : k === K.HOME ? -len : k === K.END ? len : k === K.UP ? -1 : k === K.DOWN ? 1 : 0;
+      if (step) {
+        if (k === K.UP && cs.catSel === 0) { if (!sub) { ui.zone = id === 'search' ? 'input' : 'tabs'; } V.render(); return true; }
+        if (moveSel(cs, 'catSel', len, step)) catChanged(id, cs);
+        V.render(); return true;
+      }
+      if (k === K.RIGHT || k === K.OK) { if (V.viewItems().length) { ui.zone = 'items'; V.render(); } return true; }
+      if (k === K.BLUE && V.isLib(id) && !sub) { toggleHidden(id, s.cats[s.catSel]); V.render(); return true; }
+      if (k === K.BACK || k === K.ESC || k === K.LEFT) {
+        if (sub) closeSub(); else if (k !== K.LEFT) { ui.zone = 'tabs'; V.render(); }
+        return true;
+      }
+      return false;
+    }
+
+    /* items */
+    vs = V.viewState(); list = V.viewItems(); len = list.length;
+
+    if (kind === 'detail') {
+      if (k === K.LEFT && vs.itemSel > 0) { vs.itemSel--; V.render(); return true; }
+      if (k === K.RIGHT) { moveSel(vs, 'itemSel', len, 1); V.render(); return true; }
+      if (k === K.OK) { activateItem(); return true; }
+      if (k === K.YELLOW) { A.toggleFav(sub.item); V.detailButtons(sub); V.render(); return true; }
+      if (k === K.LEFT || k === K.BACK || k === K.ESC) { closeSub(); return true; }
+      return k === K.UP || k === K.DOWN;
+    }
+
+    if (V.gridOn(id)) {
+      cols = V.COLS; page = cols * V.GROWS;
+      if (k === K.LEFT) { if (vs.itemSel % cols === 0) ui.zone = 'cats'; else vs.itemSel--; V.render(); return true; }
+      if (k === K.RIGHT) { if (vs.itemSel % cols < cols - 1) moveSel(vs, 'itemSel', len, 1); V.render(); return true; }
+      if (k === K.UP) { if (vs.itemSel < cols) ui.zone = 'tabs'; else vs.itemSel -= cols; V.render(); return true; }
+      if (k === K.DOWN) { if (Math.floor(vs.itemSel / cols) < Math.floor((len - 1) / cols)) moveSel(vs, 'itemSel', len, cols); V.render(); return true; }
+      step = k === K.CHUP ? -page : k === K.CHDN ? page : k === K.HOME ? -len : k === K.END ? len : 0;
+      if (step) { moveSel(vs, 'itemSel', len, step); V.render(); return true; }
+    } else {
+      page = V.rowsFor(id);
+      step = k === K.CHUP ? -page : k === K.CHDN ? page : k === K.HOME ? -len : k === K.END ? len : k === K.UP ? -1 : k === K.DOWN ? 1 : 0;
+      if (step) {
+        if (k === K.UP && vs.itemSel === 0) { if (!sub) ui.zone = 'tabs'; V.render(); return true; }
+        moveSel(vs, 'itemSel', len, step);
+        V.render(); return true;
+      }
+    }
+    if (k === K.OK) { activateItem(); return true; }
+    if (k === K.YELLOW) {
+      A.toggleFav(list[vs.itemSel]);
+      if (id === 'fav' && !sub) V.buildItems('fav');
+      if (!V.viewItems().length) ui.zone = 'cats';
+      V.render(); return true;
+    }
+    if (k === K.LEFT || k === K.BACK || k === K.ESC) {
+      if (kind === 'episodes' && k === K.LEFT) ui.zone = 'cats';
+      else if (sub) { closeSub(); return true; }
+      else ui.zone = V.hasLeft(id) ? 'cats' : 'tabs';
+      V.render(); return true;
+    }
+    return false;
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('keydown', function (e) {
+    var k = e.keyCode, used = false, tg = e.target, inInput = tg && tg.tagName === 'INPUT';
+    if (P.ownKey && P.ownKey(k)) { e.preventDefault(); return; }
+    if (!inInput) k = P.mapKey(k, e);
+    if (k === 9 && ui.screen !== 'login') { e.preventDefault(); return; }   /* Tab would move the browser focus */
+    if (ui.screen === 'player') used = A.onKeyPlayer(k);
+    else if (ui.screen === 'main') used = onKeyMain(k);
+    else used = A.onKeyLogin(k);
+    if (used) e.preventDefault();
+  });
+
+  $('q').addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () { runSearch(); V.render(); }, 400);
+  });
+  $('q').addEventListener('focus', function () { ui.zone = 'input'; $('searchBox').classList.add('foc'); });
+
+  /* pointer (mouse / Magic Remote) */
+  function rowIndex(e, attr, stop) {
+    var el = e.target;
+    while (el && el !== stop && el !== document.body) {
+      if (el.getAttribute && el.getAttribute(attr) != null) return parseInt(el.getAttribute(attr), 10);
+      el = el.parentNode;
+    }
+    return -1;
+  }
+  $('tabs').addEventListener('click', function (e) {
+    var i = rowIndex(e, 'data-tab'); if (i < 0) return;
+    ui.zone = 'tabs'; switchTab(i);
+  });
+  $('cats').addEventListener('click', function (e) {
+    var i = rowIndex(e, 'data-i'), id = V.curTab(), cs = V.catState(); if (i < 0) return;
+    if (ui.sub && cs !== ui.sub) ui.sub = null;
+    ui.zone = 'cats';
+    if (cs.catSel !== i) { cs.catSel = i; catChanged(id, cs); }
+    V.render();
+  });
+  $('items').addEventListener('click', function (e) {
+    var i = rowIndex(e, 'data-i', $('items')), vs = V.viewState(), same; if (i < 0) return;
+    same = vs.itemSel === i;
+    ui.zone = 'items'; vs.itemSel = i;
+    if (P.clickOpens || same) activateItem(); else V.render();
+  });
+  function wheel(zone) {
+    var acc = 0;
+    return function (e) {
+      var id = V.curTab(), cs = V.catState(), d, vs = V.viewState();
+      acc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      d = acc > 0 ? Math.floor(acc / 50) : Math.ceil(acc / 50);
+      if (!d) return;
+      acc -= d * 50;
+      if (zone === 'cats') { if (moveSel(cs, 'catSel', cs.cats.length, d)) catChanged(id, cs); }
+      else if (ui.sub && ui.sub.kind === 'detail') return;
+      else moveSel(vs, 'itemSel', V.viewItems().length, V.gridOn(id) ? (d > 0 ? V.COLS : -V.COLS) : d);
+      V.render();
+    };
+  }
+  $('cats').addEventListener('wheel', wheel('cats'));
+  $('items').addEventListener('wheel', wheel('items'));
+})();

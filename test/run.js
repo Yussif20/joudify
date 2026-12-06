@@ -19,14 +19,19 @@ async function launch(dir) {
   const app = await _electron.launch({ args: [ROOT], env: Object.assign({}, process.env, { IPTV_TEST: '1', IPTV_USER_DATA: dir }) });
   const pg = await app.firstWindow();
   pg.on('pageerror', (e) => { console.log('  PAGEERROR ' + e.message); failed.push(current + ': page error ' + e.message); });
+  const errors = [];
+  pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(m.text()); });
   const keys = async (...ks) => { for (const k of ks) { await pg.keyboard.press(k); await sleep(40); } };
   const playing = (min) => pg.waitForFunction((m) => document.getElementById('video').currentTime > m, min || 0.5, { timeout: 20000 }).then(() => true, () => false);
-  return { app, pg, dir, keys, playing, text: (sel) => pg.innerText(sel), close: () => app.close() };
+  const shot = (name) => { fs.mkdirSync(path.join(__dirname, 'out'), { recursive: true }); return pg.screenshot({ path: path.join(__dirname, 'out', name + '.png') }); };
+  const tab = async (n) => { for (let i = 0; i < 8 && !(await pg.evaluate(() => window.IPTV.ui.screen === 'main' && window.IPTV.ui.zone === 'tabs')); i++) { await pg.keyboard.press('Escape'); await sleep(120); } for (let i = 0; i < 6; i++) await pg.keyboard.press('ArrowLeft'); for (let i = 0; i < n; i++) await pg.keyboard.press('ArrowRight'); await sleep(150); };
+  return { app, pg, dir, keys, playing, errors, shot, tab, text: (sel) => pg.innerText(sel), ev: (f, a) => pg.evaluate(f, a), close: () => app.close() };
 }
 async function login(t, user, pass) {
   await t.pg.waitForSelector('#login:not(.hidden)');
+  await t.pg.waitForFunction(() => document.getElementById('loginMsg').textContent.indexOf('Connecting') < 0);
   await t.pg.fill('#fServer', SERVER); await t.pg.fill('#fUser', user || 'user'); await t.pg.fill('#fPass', pass || 'p@ss/1');
-  await t.pg.click('.field.btn');
+  await t.pg.click('[data-f=go]');
   await t.pg.waitForSelector('#items .row');
 }
 
@@ -53,7 +58,7 @@ tests.movie = async () => {
   const t = await launch(); await login(t);
   await t.keys('ArrowRight');
   await t.pg.waitForFunction(() => document.getElementById('itemsHead').textContent.indexOf('30') >= 0);
-  await t.keys('ArrowDown', 'ArrowRight', 'Enter');
+  await t.keys('ArrowDown', 'ArrowRight', 'Enter'); await t.pg.waitForSelector('.detail'); await t.keys('Enter');
   check('movie plays', await t.playing(0.3));
   await t.keys(' ');
   check('Space pauses movie', await t.pg.evaluate(() => document.getElementById('video').paused));
@@ -76,6 +81,226 @@ tests.ts = async () => {
   check('falls back to MPEG-TS through mpegts.js', await t.playing());
   mock.state.mode = 'hls';
   await t.close();
+};
+
+
+tests.infra = async () => {
+  const t = await launch(); await login(t);
+  check('lists are parsed in a worker', await t.ev(() => window.IPTV.usesWorker()));
+  check('no console errors (CSP etc.)', t.errors.length === 0); if (t.errors.length) console.log('   ', t.errors.slice(0, 3));
+  await sleep(300);
+  const bin = fs.readFileSync(path.join(t.dir, 'accounts.bin'));
+  check('saved account file is encrypted', bin[0] === 1 && bin.indexOf('p@ss/1') < 0 && bin.indexOf('127.0.0.1') < 0);
+  check('no password in localStorage', !(await t.ev(() => JSON.stringify(localStorage))).includes('p@ss'));
+  check('password field is masked', await t.ev(() => document.getElementById('fPass').type) === 'password');
+  await t.close();
+};
+
+tests.cache = async () => {
+  const t = await launch(); await login(t);
+  await t.keys('ArrowDown', 'ArrowRight', 'Enter'); check('plays', await t.playing());
+  await t.keys('Escape'); await sleep(500); await t.close();
+  const before = mock.state.hits.get_live_streams;
+  const t2 = await launch(t.dir);
+  await t2.pg.waitForSelector('#player:not(.hidden)', { timeout: 15000 });
+  check('second start logs in and re-opens the last channel', await t2.playing());
+  await t2.keys('Escape'); await t2.pg.waitForSelector('#items .row');
+  check('second start uses the saved list (no new download)', mock.state.hits.get_live_streams === before);
+  await t2.close();
+};
+
+tests.race = async () => {
+  mock.state.delay = 1500;
+  const t = await launch();
+  await t.pg.waitForSelector('#login:not(.hidden)');
+  await t.pg.fill('#fServer', SERVER); await t.pg.fill('#fUser', 'user'); await t.pg.fill('#fPass', 'p@ss/1'); await t.pg.click('[data-f=go]');
+  await t.pg.waitForSelector('#main:not(.hidden)');
+  for (let i = 0; i < 5; i++) await t.keys('ArrowRight');              // Settings while the list is still loading
+  await t.keys('ArrowDown'); await t.pg.click('text=Accounts and playlists'); await t.pg.click('text=Remove the active one');
+  await t.pg.waitForSelector('#login:not(.hidden)');
+  await t.pg.fill('#fUser', 'user2'); await t.pg.fill('#fPass', 'pass2'); await t.pg.click('[data-f=go]');
+  await t.pg.waitForSelector('#items .row', { timeout: 15000 });
+  await sleep(1800);
+  const txt = await t.text('#items');
+  check('log out during load: no crash, new account shows its own list', txt.includes('Other 1') && !txt.includes('Channel'));
+  await t.close();
+};
+
+tests.accounts = async () => {
+  const t = await launch(); await login(t);
+  await t.keys('ArrowDown', 'ArrowRight', 'f');
+  check('favorite added on account 1', await t.pg.locator('#items .star').count() === 1);
+  await t.tab(5); await t.pg.click('text=Accounts and playlists'); await t.pg.click('text=Add another account');
+  await t.pg.waitForSelector('#login:not(.hidden)');
+  check('add screen has Cancel', await t.pg.isVisible('[data-f=cancel]'));
+  await t.pg.fill('#fServer', SERVER); await t.pg.fill('#fUser', 'user2'); await t.pg.fill('#fPass', 'pass2'); await t.pg.click('[data-f=go]');
+  await t.pg.waitForFunction(() => document.getElementById('items').textContent.indexOf('Other 1') >= 0);
+  check('second account has its own list and no favorites', await t.pg.locator('#items .star').count() === 0);
+  await t.tab(5); await t.pg.click('text=Accounts and playlists');
+  check('both accounts listed', await t.pg.locator('#items .row').count() === 4);
+  await t.pg.click('#items .row >> nth=0');
+  await t.pg.waitForFunction(() => document.getElementById('items').textContent.indexOf('Channel') >= 0, null, { timeout: 15000 });
+  check('switching back restores favorites', await t.pg.locator('#items .star').count() === 1);
+  await t.close();
+};
+
+tests.retry = async () => {
+  const t = await launch(); await login(t); await sleep(300); await t.close();
+  mock.state.down = true;
+  const t2 = await launch(t.dir);
+  await t2.pg.waitForFunction(() => document.getElementById('loginMsg').className === 'err', null, { timeout: 15000 });
+  check('offline start shows an error with retry', (await t2.text('#loginMsg')).includes('try again'));
+  check('saved password is not put on screen', await t2.pg.inputValue('#fPass') === '');
+  mock.state.down = false;
+  await t2.keys('Enter');
+  await t2.pg.waitForSelector('#items .row', { timeout: 15000 });
+  check('Enter retries with the saved password', true);
+  await t2.close();
+};
+
+tests.recover = async () => {
+  const t = await launch(); await login(t);
+  await t.keys('ArrowDown', 'ArrowRight', 'Enter'); check('plays', await t.playing(1));
+  mock.state.mode = 'dead';
+  await t.pg.waitForFunction(() => /Reconnecting|not working/.test(document.getElementById('pmsg').textContent), null, { timeout: 60000 });
+  check('a mid-stream drop does not change the saved format', await t.ev(() => window.IPTV.settings.fmt) === 'm3u8');
+  await t.pg.waitForFunction(() => /not working/.test(document.getElementById('pmsg').textContent), null, { timeout: 60000 });
+  mock.state.mode = 'hls';
+  await t.keys('Enter');
+  check('OK retries and it plays again', await t.pg.waitForFunction(() => document.getElementById('pmsg').textContent === '' && !document.getElementById('video').paused, null, { timeout: 20000 }).then(() => true, () => false));
+  await t.close();
+};
+
+tests.numbers = async () => {
+  const t = await launch(); await login(t);
+  await t.keys('ArrowDown', 'ArrowRight', '4', '2');
+  check('number overlay shows', await t.text('#num') === '42');
+  await sleep(1800);
+  check('list jumps to channel 42', (await t.text('#items .row.sel')).includes('Channel 42'));
+  await t.keys('Enter'); await t.pg.waitForSelector('#player:not(.hidden)');
+  await t.keys('1', '7', 'Enter'); await sleep(300);
+  check('number in player switches channel', (await t.text('#osdTitle')).includes('Channel 17'));
+  check('channel 17 plays', await t.playing());
+  await t.close();
+};
+
+tests.epg = async () => {
+  const t = await launch(); await login(t);
+  await t.keys('ArrowDown', 'ArrowRight'); await sleep(900);
+  const s = await t.text('#strip');
+  check('EPG now/next under the list', s.includes('News at 1001') && s.includes('Late Show'));
+  await t.shot('live-list');
+  await t.keys('Enter'); await t.pg.waitForSelector('#player:not(.hidden)'); await t.playing(); await t.keys('Enter'); await sleep(300);
+  check('EPG in the player overlay', (await t.text('#osdEpg')).includes('News at 1001'));
+  await t.shot('player-live');
+  await t.keys('Escape'); await t.tab(3); await t.keys('ArrowDown', 'ArrowDown'); await sleep(200);
+  check('recently watched lists the channel', (await t.text('#items')).includes('Channel 1'));
+  await t.close();
+};
+
+tests.grid = async () => {
+  const t = await launch(); await login(t);
+  await t.keys('ArrowRight'); await t.pg.waitForSelector('#items .cell');
+  check('movies show as a poster grid', await t.pg.locator('#items .cell').count() === 21);
+  await t.keys('ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown');
+  check('2D navigation', (await t.text('#items .cell.sel')).includes('Movie 10'));
+  await t.shot('grid');
+  await t.keys('PageDown'); check('page down scrolls the grid', (await t.text('#items .cell.sel')).includes('Movie 30'));
+  await t.keys('Home', 'Enter'); await t.pg.waitForSelector('.detail');
+  await t.pg.waitForFunction(() => document.querySelector('.dplot').textContent.indexOf('Plot of movie 2001') >= 0);
+  check('details show plot and meta', (await t.text('.dmeta')).includes('2021'));
+  await t.shot('detail');
+  await t.keys('ArrowRight', 'Enter');
+  check('favorite from details', (await t.text('.dbtns')).includes('Remove from favorites'));
+  await t.keys('ArrowLeft', 'Enter'); check('plays from details', await t.playing(0.3));
+  await t.ev(() => { document.getElementById('video').currentTime = 100; }); await sleep(600);
+  await t.keys('Escape'); await t.pg.waitForSelector('.detail');
+  check('details offer resume after watching', (await t.text('.dbtns')).includes('Resume from 1:4'));
+  await t.keys('Enter'); await t.playing(0.3);
+  check('resume starts at the saved position', await t.ev(() => document.getElementById('video').currentTime) > 95);
+  await t.keys('Escape', 'Escape');
+  await t.tab(5); await t.pg.click('text=Movies and series view'); await t.tab(1); await t.pg.waitForSelector('#items .row');
+  check('list view setting', await t.pg.locator('#items .cell').count() === 0 && await t.pg.locator('#items .row').count() === 9);
+  await t.close();
+};
+
+tests.series = async () => {
+  const t = await launch(); await login(t);
+  await t.keys('ArrowRight', 'ArrowRight'); await t.pg.waitForSelector('#items .cell');
+  await t.keys('ArrowDown', 'ArrowRight', 'Enter'); await t.pg.waitForSelector('#items .row');
+  check('episodes listed', await t.pg.locator('#items .row').count() === 3);
+  check('seasons in the left pane', (await t.text('#cats')).includes('Season 2'));
+  check('series info strip', (await t.text('#strip')).includes('A show about tests'));
+  await t.shot('series');
+  await t.keys('ArrowLeft', 'ArrowDown', 'ArrowDown'); check('season filter', await t.pg.locator('#items .row').count() === 1);
+  await t.keys('ArrowUp', 'ArrowRight', 'Enter'); check('episode plays', await t.playing(0.3));
+  check('episode title shows the series', (await t.text('#osdTitle')).includes('Test Show'));
+  await t.keys('Escape', 'Escape'); await t.pg.waitForSelector('#items .cell');
+  check('back returns to the series grid', true);
+  await t.close();
+};
+
+tests.m3u = async () => {
+  const t = await launch();
+  await t.pg.waitForSelector('#login:not(.hidden)');
+  await t.pg.click('[data-f=type]');
+  await t.pg.fill('#fUrl', 'http://' + SERVER + '/list.m3u'); await t.pg.click('[data-f=go]');
+  await t.pg.waitForSelector('#items .row');
+  check('M3U channels and groups', (await t.text('#items')).includes('List Channel 1') && (await t.text('#cats')).includes('Sports'));
+  check('no EPG strip for playlists', !(await t.pg.isVisible('#strip')));
+  await t.keys('ArrowDown', 'ArrowRight', 'Enter'); check('M3U channel plays', await t.playing());
+  await t.keys('Escape'); await t.tab(1); await t.pg.waitForSelector('#items .cell');
+  check('M3U movies', await t.pg.locator('#items .cell').count() === 3);
+  await t.keys('ArrowDown', 'ArrowRight', 'Enter'); check('M3U movie plays directly', await t.playing(0.3));
+  await t.keys('Escape'); await t.close();
+  const t2 = await launch(); await t2.pg.waitForSelector('#login:not(.hidden)'); await t2.pg.click('[data-f=type]');
+  const f = path.join(t2.dir, 'my.m3u'); fs.writeFileSync(f, '#EXTM3U\n#EXTINF:-1 group-title="G, one",File, Channel\nhttp://' + SERVER + '/live/user/p%40ss%2F1/1001.m3u8\n');
+  await t2.pg.setInputFiles('#fFile', f); await sleep(300); await t2.pg.click('[data-f=go]');
+  await t2.pg.waitForSelector('#items .row');
+  check('M3U from a file (name with comma)', (await t2.text('#items')).includes('File, Channel'));
+  await t2.close();
+};
+
+tests.mouse = async () => {
+  const t = await launch(); await login(t);
+  await t.pg.click('#items .row >> nth=2'); await t.pg.waitForSelector('#player:not(.hidden)');
+  check('one click opens a channel', await t.playing());
+  await sleep(4800); check('overlay hides when idle', !(await t.pg.isVisible('#osd')));
+  await t.pg.mouse.move(300, 300); await t.pg.mouse.move(320, 320); await sleep(350);
+  check('mouse move shows the overlay', await t.pg.isVisible('#osd'));
+  await t.pg.click('[data-a=mute]'); check('mute button', await t.ev(() => document.getElementById('video').muted));
+  const vb = await t.pg.locator('#vol').boundingBox();
+  await t.pg.mouse.click(vb.x + vb.width * 0.5, vb.y + vb.height / 2);
+  check('volume bar click', Math.abs(await t.ev(() => document.getElementById('video').volume) - 0.5) < 0.06 && !(await t.ev(() => document.getElementById('video').muted)));
+  await t.pg.click('[data-a=aspect]'); check('picture mode button', await t.ev(() => document.getElementById('video').className) === 'a-fill');
+  await t.pg.click('[data-a=next]'); await sleep(300); check('CH + button', (await t.text('#osdTitle')).includes('Channel 4'));
+  await t.pg.click('[data-a=audio]'); await sleep(200); check('audio button with one track shows a notice', (await t.text('#toast')).includes('no other audio'));
+  await t.pg.click('[data-a=full]'); await sleep(700);
+  check('full screen button', await t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()));
+  await t.keys('Escape'); await sleep(700);
+  check('Esc leaves full screen first, player stays', !(await t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen())) && await t.pg.isVisible('#player'));
+  await t.keys('Escape'); await t.tab(1); await t.pg.waitForSelector('#items .cell');
+  await t.pg.click('#items .cell >> nth=1'); await t.pg.waitForSelector('.detail'); await t.pg.click('.dbtn >> nth=0');
+  await t.playing(0.3); await t.pg.mouse.move(400, 300); await sleep(350);
+  const bb = await t.pg.locator('#barTrack').boundingBox();
+  await t.pg.mouse.click(bb.x + bb.width * 0.5, bb.y + bb.height / 2); await sleep(500);
+  const ct = await t.ev(() => document.getElementById('video').currentTime);
+  check('seek bar click jumps to the middle', ct > 90 && ct < 110);
+  await t.shot('player-movie');
+  await t.close();
+};
+
+tests.window = async () => {
+  const t = await launch(); await login(t);
+  await t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 600));
+  await sleep(300); await t.close();
+  const t2 = await launch(t.dir);
+  const size = await t2.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize());
+  check('window size is remembered', size[0] === 1000 && size[1] === 600);
+  await t2.pg.waitForSelector('#main:not(.hidden), #player:not(.hidden)');
+  await t2.keys('Tab', 'Tab');
+  check('Tab does not move focus out of the app', await t2.ev(() => document.activeElement === document.body));
+  await t2.close();
 };
 
 (async () => {

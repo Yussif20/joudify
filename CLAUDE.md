@@ -1,56 +1,85 @@
 # My IPTV
 
-A personal Xtream Codes IPTV player with two builds that share one codebase by copy:
+A personal IPTV player (Xtream Codes and M3U) with two builds:
 
-- `Documents\lg-iptv\`     LG webOS TV app. Source in `app/`, packaged to `com.yusif.myiptv_1.0.0_all.ipk`.
-- `Documents\lg-iptv-pc\`  Electron wrapper for Windows (`main.js`, `preload.js`) around a copy of `app/`.
+- `Documents\lg-iptv-pc\`  Electron app for Windows. **This repo. The current, improved code.**
+- `Documents\lg-iptv\`     LG webOS TV app, still the old single-file version. To be re-ported from here.
 
-## How it is built
+## Layout
 
-- `app/app.js` is one plain ES5 IIFE, no build step, no framework. Keep the TV copy ES5
-  (no let/const/arrow functions/fetch/CSS grid): older webOS runs Chromium 38-79.
-- Rendering is a windowed list: 9 rows per pane are re-rendered with innerHTML on every key.
-- State lives in `ui`, `data`, `settings`, `favs`, `hidden`, `positions`; persisted in
-  localStorage under the `iptv.` prefix.
-- Xtream API: `player_api.php` (categories, streams, series info). Stream URLs are
-  `/live/u/p/id.(m3u8|ts)`, `/movie/u/p/id.ext`, `/series/u/p/id.ext`.
-- Live playback tries HLS first, falls back to MPEG-TS, and remembers what worked.
-- The PC copy differs from the TV copy only by: `window.IPTV_PC` flag, keyboard mapping
-  (F favorite, H hide, Esc/Backspace back, Space pause, V open in VLC), and playback
-  through `lib/hls.min.js` / `lib/mpegts.js`. Electron runs with `webSecurity: false`
-  so the local page can call the IPTV server.
+    main.js, preload.js   Electron shell: window state, single instance, full screen,
+                          encrypted account file, VLC launcher, CORS header injection
+    app/index.html        screens + script tags (order matters), CSP meta tag
+    app/platform.js       PC-ONLY. Key map, labels, hls.js / mpegts.js engines, VLC, vault.
+    app/parse.js          Xtream + M3U parsing and list download (also runs in the worker)
+    app/worker.js         runs parse.js off the UI thread
+    app/core.js           helpers, K key codes, store, settings, per-account user data, ui state
+    app/sources.js        accounts, api(), loadType() with IndexedDB cache, EPG, details
+    app/views.js          view model + render(): list, poster grid, details, strip, hints
+    app/player.js         playback, recovery, OSD, control bar, tracks, resume, recent
+    app/input.js          actions, key handling for the main screen, pointer, channel numbers
+    app/boot.js           login screen, saved accounts, migration, start-up
+    app/lib/              vendored hls.js and mpegts.js (PC only)
+    test/                 mock.js (mock server), run.js (Playwright + Electron), check-es5.js
 
-## Commands
-
-TV (PowerShell, in `lg-iptv`):
-
-    ares-package app
-    ares-install --device tv com.yusif.myiptv_1.0.0_all.ipk
-    ares-launch --device tv com.yusif.myiptv
-    ares-inspect --device tv --app com.yusif.myiptv    # remote DevTools for the TV app
-
-PC (in `lg-iptv-pc`): `npm start`
-
-## Tests
-
-`lg-iptv\test\` has a mock Xtream server (`mock.js`, port 8765) and Playwright scripts
-(`run.py` for the TV build, `run_pc.py` and `run_ts.py` for the PC build; set `APP=` to the
-PC `app` folder and `HLS=1` or `TS=1`). They need sample media that is not checked in:
-
-    ffmpeg -f lavfi -i testsrc=size=320x180:rate=10 -t 200 -an -c:v libvpx -b:v 40k sample.webm
-    ffmpeg -f lavfi -i testsrc=size=320x180:rate=10 -t 30 -an -c:v libx264 -profile:v baseline -pix_fmt yuv420p -g 20 -hls_time 2 -hls_list_size 0 -f hls hls/index.m3u8
-    # then concatenate hls/index*.ts into sample.ts
+All modules hang off one global, `window.IPTV` (`A` in the code). No build step, no framework.
 
 ## Rules
 
-- Never write the IPTV server address, username or password into any file that could be
-  committed. Login is typed in the app, or put in `app/config.js` (keep it out of git).
-- Verified so far only against the mock server plus one successful real login by the owner.
+- Everything in `app/` stays **ES5** (no let/const/arrow functions/fetch/CSS grid): older
+  webOS runs Chromium 38-79. `npm run check` enforces it. `main.js`/`preload.js`/`test/` may be modern.
+- Anything that differs between PC and TV goes in `platform.js` (`A.plat`), never as an
+  `if (PC)` in shared files. Shared code reads flags like `P.hasVolume`, `P.clickOpens`,
+  `P.label.*` and calls `P.createEngine`, `P.mapKey`, `P.ownKey`, `P.loadAccounts`.
+- No inline scripts, inline event handlers or `style="..."` attributes: the CSP blocks them.
+  Set styles from JS (`el.style.x`) or with classes.
+- Never write a real server address, username or password into a file that could be committed.
+  `app/config.js` (optional auto-login) is git-ignored. Tests never read it (`?test=1`).
+- Row content that changes without the list array changing (stars, loaded info) must call
+  `A.touch()` before `render()`, or the item pane will only re-toggle selection classes.
+- Replies to requests made before an account switch / reload must be dropped: compare `A.gen`.
 
-## Known gaps / ideas
+## How things work
 
-- The two `app/` folders are copies; first refactor should be one shared source with a
-  small build step that produces the TV and PC variants.
-- No EPG (now/next) yet: `get_short_epg` returns base64 titles.
-- No recently-watched list, no channel number entry, no poster grid for movies/series.
-- Movie formats the TV cannot decode just show an error.
+- State: `A.ui` (screen, tab, zone, sub view), `A.data` (lists), `A.settings`, `A.user`
+  (favs, hidden, pos, last, recent; stored per account under `iptv.u.<accountId>.*`).
+- Zones: `tabs`, `input` (search box), `cats`, `items`. Sub views (`ui.sub.kind`):
+  `episodes` (seasons in the left pane), `detail` (movie page), `accounts`.
+- Lists: `loadType` reads IndexedDB first, else downloads in the worker; cache is refreshed
+  in the background after 12 h. M3U playlists fill all three types from one download.
+- Live playback: tries the saved format (HLS or MPEG-TS). If it never starts, tries the other
+  one and remembers it only after 10 s of stable playback. If a playing stream drops, it
+  reconnects in the same format up to 3 times. hls.js media errors use `recoverMediaError()`.
+- PC security: `webSecurity` is on. `main.js` adds `Access-Control-Allow-Origin: *` to
+  responses so the local page can read the IPTV server. Accounts are stored with `safeStorage`.
+
+## Commands
+
+    npm start          run the app
+    npm run check      ES5 check of app/
+    npm test           ES5 check + end-to-end tests (real Electron against test/mock.js)
+    node test/run.js grid m3u     run some test groups; screenshots land in test/out/
+
+Sample media for the tests (git-ignored), from `test/`:
+
+    ffmpeg -f lavfi -i testsrc=size=320x180:rate=10 -t 200 -an -c:v libvpx -b:v 40k sample.webm
+    ffmpeg -f lavfi -i testsrc=size=320x180:rate=10 -t 30 -an -c:v libx264 -profile:v baseline -pix_fmt yuv420p -g 20 -hls_time 2 -hls_list_size 0 -f hls hls/index.m3u8
+    cat hls/index*.ts > sample.ts
+
+## Porting to the TV (next step)
+
+1. Copy `app/` (without `lib/` and `platform.js`) into `lg-iptv\app\`, keep its `appinfo.json`.
+2. Write the TV `platform.js`: `name: 'tv'`, `clickOpens: false`, `hasVolume: false`,
+   `hasExternal: false`, `hasFullscreen: false`, `showPassword: true`, `formats: ['m3u8', 'ts']`,
+   `label` without `fav`/`hide`/`audio`/`subs` (the hints then name the colour buttons),
+   `mapKey` returning the key unchanged, `createEngine` returning null (native video),
+   `exit` via `webOS.platformBack()`, accounts in localStorage.
+3. Remove the two `lib/` script tags from the TV `index.html`.
+4. Check on a real TV: worker + IndexedDB on old webOS, poster grid speed, memory with a big list.
+
+## Known gaps
+
+- Verified against the mock server only; needs a pass with a real subscription.
+- No EPG for M3U playlists (would need XMLTV). No Stalker portals.
+- Formats Chromium cannot decode (HEVC, AC3) still need "open in VLC".
+- No installer yet (electron-builder is not set up).

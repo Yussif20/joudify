@@ -2,6 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src * data:; media-src * blob:; connect-src *; worker-src 'self' blob:">
 <title>My IPTV</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -11,10 +12,16 @@
   <div id="loginBox">
     <div id="loginTitle">My IPTV</div>
     <div id="loginMsg">Enter your subscription details</div>
-    <div class="field" data-l="0"><label>Server</label><input id="fServer" type="text" placeholder="http://example.com:8080" autocomplete="off"></div>
-    <div class="field" data-l="1"><label>Username</label><input id="fUser" type="text" autocomplete="off"></div>
-    <div class="field" data-l="2"><label>Password</label><input id="fPass" type="text" autocomplete="off"></div>
-    <div class="field btn" data-l="3">Connect</div>
+    <div class="field btn" data-f="type">Type:&nbsp;<span id="fType">Xtream Codes</span></div>
+    <div class="field" data-f="server"><label>Server</label><input id="fServer" type="text" placeholder="http://example.com:8080" autocomplete="off"></div>
+    <div class="field" data-f="user"><label>Username</label><input id="fUser" type="text" autocomplete="off"></div>
+    <div class="field" data-f="pass"><label>Password</label><input id="fPass" type="password" autocomplete="off"><span id="fShow" class="mini">Show</span></div>
+    <div class="field" data-f="name"><label>Name</label><input id="fName" type="text" placeholder="My playlist" autocomplete="off"></div>
+    <div class="field" data-f="url"><label>Playlist URL</label><input id="fUrl" type="text" placeholder="http://example.com/list.m3u" autocomplete="off"></div>
+    <div class="field btn" data-f="file">Choose a playlist file...</div>
+    <div class="field btn" data-f="go">Connect</div>
+    <div class="field btn" data-f="cancel">Cancel</div>
+    <input id="fFile" type="file" class="hidden" accept=".m3u,.m3u8,.txt">
   </div>
 </div>
 
@@ -28,6 +35,7 @@
     </div>
     <div id="right">
       <div id="itemsHead" class="head"></div>
+      <div id="strip" class="hidden"></div>
       <div id="items"></div>
     </div>
   </div>
@@ -37,20 +45,30 @@
 <div id="player" class="screen hidden">
   <video id="video"></video>
   <div id="pmsg"></div>
+  <div id="pmenu" class="hidden"></div>
   <div id="osd" class="hidden">
     <div id="osdTitle" dir="auto"></div>
     <div id="osdSub"></div>
-    <div id="bar" class="hidden"><div id="barFill"></div></div>
+    <div id="osdEpg" dir="auto"></div>
+    <div id="bar" class="hidden"><div id="barTrack"><div id="barFill"></div></div><div id="barTip" class="hidden"></div></div>
+    <div id="ctl"></div>
     <div id="osdHint"></div>
   </div>
 </div>
 
+<div id="num" class="hidden"></div>
 <div id="toast" class="hidden"></div>
 
-<script>window.IPTV_PC = true;</script>
 <script src="lib/hls.min.js"></script>
 <script src="lib/mpegts.js"></script>
 <script src="config.js"></script>
-<script src="app.js"></script>
+<script src="platform.js"></script>
+<script src="parse.js"></script>
+<script src="core.js"></script>
+<script src="sources.js"></script>
+<script src="views.js"></script>
+<script src="player.js"></script>
+<script src="input.js"></script>
+<script src="boot.js"></script>
 </body>
 </html>
