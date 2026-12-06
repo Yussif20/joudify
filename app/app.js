@@ -846,7 +846,7 @@
 
   /* ---------- start ---------- */
   function init() {
-    var cfg = window.IPTV_CONFIG || {}, saved = store.get('account', null);
+    var cfg = /[?&]test=1/.test(location.search) ? {} : (window.IPTV_CONFIG || {}), saved = store.get('account', null);
     if (!saved && cfg.server && cfg.username && cfg.password) {
       saved = { server: normServer(cfg.server), username: cfg.username, password: cfg.password };
     }

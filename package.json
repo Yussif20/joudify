@@ -4,6 +4,14 @@
   "description": "My IPTV - PC version",
   "main": "main.js",
   "private": true,
-  "scripts": { "start": "electron ." },
-  "devDependencies": { "electron": "^45.6.1" }
+  "scripts": {
+    "start": "electron .",
+    "check": "node test/check-es5.js",
+    "test": "node test/check-es5.js && node test/run.js"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "electron": "^45.6.1",
+    "playwright-core": "^1.65.2"
+  }
 }

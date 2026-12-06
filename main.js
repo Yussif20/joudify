@@ -3,6 +3,10 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
+// Test hooks: a throw-away profile, and skip app/config.js auto-login.
+if (process.env.IPTV_USER_DATA) app.setPath('userData', process.env.IPTV_USER_DATA);
+const TEST = !!process.env.IPTV_TEST;
+
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 function createWindow() {
@@ -20,7 +24,7 @@ function createWindow() {
     }
   });
   win.setMenuBarVisibility(false);
-  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  win.loadFile(path.join(__dirname, 'app', 'index.html'), TEST ? { query: { test: '1' } } : undefined);
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
   });
