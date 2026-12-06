@@ -48,7 +48,7 @@
 
   /* ---------- connecting ---------- */
   function activate(acc, info) {
-    var old = findAcc(acc.id), i;
+    var old = findAcc(acc.id), i, first, pinned = false;
     if (old && old !== acc) { i = A.accounts.indexOf(old); A.accounts[i] = acc; }
     else if (!old) A.accounts.push(acc);
     A.account = acc;
@@ -56,11 +56,17 @@
     saveAccounts();
     A.resetData();
     A.resetLists();
-    A.loadUser(acc.id);
+    A.offline = false;
+    first = !L.started; L.started = true;
+    if (first) for (i = 0; i < A.profiles.list.length; i++) if (A.profiles.list[i].id === A.profiles.startIn) { A.profile = A.profiles.list[i]; pinned = true; }
+    A.loadUser(A.userKey(acc.id));
+    A.loadKidMarks();
+    A.setTabs();
     L.adding = false; L.keep = null; L.file = null; L.busy = false;
     $('fPass').value = ''; $('fUrl').value = ''; $('fName').value = '';
-    enterMain(!L.started);
-    L.started = true;
+    /* more than one profile and none pinned: ask who is watching */
+    if (first && A.profiles.list.length > 1 && !pinned) A.showProfiles(true);
+    else enterMain(first);
   }
 
   /* cb(err) is only used when switching from inside the app */
@@ -170,7 +176,8 @@
     } else if (row.set === 'delAcc') {
       i = A.accounts.indexOf(acc);
       if (i >= 0) A.accounts.splice(i, 1);
-      A.dropUser(acc.id); A.dropCache(acc.id);
+      for (i = 0; i < A.profiles.list.length; i++) A.dropUser(A.userKey(acc.id, A.profiles.list[i]));
+      A.dropCache(acc.id);
       A.account = null;
       A.resetData(); A.resetLists();
       saveAccounts();
@@ -191,8 +198,9 @@
     show($('login'), false); show($('player'), false); show($('main'), true);
     A.switchTab(0);
     last = A.user.last;
-    if (first && A.settings.autoLast && last && last.t === 'live') A.startPlay([last], 0);
+    if (first && A.settings.autoLast && !A.isKid() && !A.offline && last && last.t === 'live') A.startPlay([last], 0);
   }
+  A.enterMain = enterMain;
 
   /* A saved account could not connect: let the user retry without retyping. */
   function failedStart(acc, err) {

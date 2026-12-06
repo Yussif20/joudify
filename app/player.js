@@ -64,13 +64,19 @@
     showOsd();
   }
 
+  function tick() {
+    savePos();
+    /* screen time for a kid profile counts only while something is really playing */
+    if (pl.active && pl.played && !pl.failed && !video.paused && A.tickUsage(10) <= 0) { A.stopPlay(); A.showTimeUp(); }
+  }
   A.startPlay = function (list, idx, opts) {
+    if (A.isKid() && A.timeLeft() <= 0) { A.showTimeUp(); return; }
     pl.active = true; pl.list = list;
     ui.screen = 'player';
     show($('main'), false); show($('player'), true);
     applyAspect();
     clearInterval(posTimer);
-    posTimer = setInterval(savePos, 10000);
+    posTimer = setInterval(tick, 10000);
     loadIdx(idx, opts);
   };
 
@@ -88,7 +94,7 @@
     if (pl.list === V.viewItems()) V.viewState().itemSel = pl.idx;
     id = V.curTab();
     if (ui.sub && ui.sub.kind === 'detail') V.detailButtons(ui.sub);
-    else if (!ui.sub && id === 'fav') V.buildItems('fav');
+    else if (!ui.sub && (id === 'fav' || id === 'kcont')) V.buildItems(id);
     A.touch();
     V.render();
   };
@@ -132,8 +138,9 @@
     for (i = 0; i < b.length; i++) h += '<span class="cb" data-a="' + b[i][0] + '">' + b[i][1] + '</span>';
     if (P.hasVolume) h += '<span id="vol"><span id="volFill"></span></span>';
     h += '<span class="grow"></span>';
-    b = [['fav', '&#9733; ' + (A.isFav(it) ? 'In favorites' : 'Favorite')], ['audio', 'Audio'], ['subs', 'Subtitles'], ['aspect', 'Picture: ' + ASPECT_NAME[A.settings.aspect]]];
-    if (P.hasExternal) b.push(['ext', P.externalName]);
+    b = A.isKid() ? [] : [['fav', '&#9733; ' + (A.isFav(it) ? 'In favorites' : 'Favorite')]];
+    b = b.concat([['audio', 'Audio'], ['subs', 'Subtitles'], ['aspect', 'Picture: ' + ASPECT_NAME[A.settings.aspect]]]);
+    if (P.hasExternal && !A.isKid()) b.push(['ext', P.externalName]);
     if (P.hasFullscreen) b.push(['full', 'Full screen']);
     b.push(['lock', LOCK_SVG + ' Lock']);
     for (i = 0; i < b.length; i++) h += '<span class="cb" data-a="' + b[i][0] + '">' + b[i][1] + '</span>';
@@ -142,6 +149,7 @@
   }
   function hintLine(live) {
     var L = P.label, p = [];
+    if (A.isKid()) return (live ? 'Up / Down  change channel' : (L.ok || 'OK') + '  play / pause   ·   Left / Right  30 sec') + '   ·   ' + (L.back || 'Back') + '  my shows';
     if (live) p.push((L.page ? 'Up / Down' : 'Up / Down or CH +/-') + '  change channel', '0-9  channel number');
     else p.push((L.ok || 'OK') + (L.fav ? ' / Space' : '') + '  play / pause', 'Left / Right  30 sec');
     p.push((L.fav || 'Yellow') + '  favorite', (L.audio || 'Red') + '  audio', (L.subs || 'Green') + '  subtitles');
@@ -379,10 +387,10 @@
       if (k === K.BACK || k === K.ESC) { A.numCancel(); return true; }
     }
     d = A.digit(k);
-    if (d != null && live) { A.numDigit(d); return true; }
+    if (d != null && live && !A.isKid()) { A.numDigit(d); return true; }
     if (k === K.BACK || k === K.ESC || k === K.STOP) { A.stopPlay(); return true; }
     if (k === K.YELLOW) { A.toggleFav(it); showOsd(); return true; }
-    if (k === K.EXT) { openExt(); return true; }
+    if (k === K.EXT) { if (!A.isKid()) openExt(); return true; }
     if (k === K.RED) { openMenu('audio'); return true; }
     if (k === K.GREEN) { openMenu('subs'); return true; }
     if (k === K.ASPECT || k === K.BLUE) { cycleAspect(); return true; }

@@ -29,6 +29,7 @@
   <div id="top">
     <div id="backBtn" class="tbtn">&#8249; Back</div>
     <div id="tabs"></div>
+    <div id="profBtn" class="tbtn hidden"></div>
     <div id="lockBtn" class="tbtn"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M6 10V7a6 6 0 0 1 12 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2.5 0h7V7a3.5 3.5 0 0 0-7 0v3z"/></svg> Lock</div>
   </div>
   <div id="body">
@@ -46,6 +47,19 @@
   <div id="hint"></div>
 </div>
 
+<div id="profiles" class="screen hidden">
+  <div id="profTitle">Who's watching?</div>
+  <div id="profCards"></div>
+</div>
+
+<div id="timeup" class="screen hidden">
+  <div id="timeupBox">
+    <div id="timeupTitle">Time is up for today</div>
+    <div id="timeupMsg">You can watch again tomorrow.</div>
+    <div id="timeupBtn" class="field btn foc">Switch profile</div>
+  </div>
+</div>
+
 <div id="player" class="screen hidden">
   <video id="video"></video>
   <div id="pmsg"></div>
@@ -61,6 +75,12 @@
 </div>
 
 <div id="lock" class="hidden"><div id="lockIcon" title="Unlock"><svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M6 10V7a6 6 0 0 1 12 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1zm2.5 0h7V7a3.5 3.5 0 0 0-7 0v3z"/></svg><span>Locked &middot; click here to unlock</span></div></div>
+<div id="pick" class="hidden"></div>
+<div id="prompt" class="hidden"><div id="promptBox">
+  <div id="promptTitle"></div>
+  <input id="promptIn" type="text" maxlength="24" autocomplete="off">
+  <div id="promptBtns"><span id="promptOk" class="cb">OK</span><span id="promptCancel" class="cb">Cancel</span></div>
+</div></div>
 <div id="num" class="hidden"></div>
 <div id="toast" class="hidden"></div>
 
@@ -74,6 +94,7 @@
 <script src="views.js"></script>
 <script src="player.js"></script>
 <script src="input.js"></script>
+<script src="profiles.js"></script>
 <script src="boot.js"></script>
 </body>
 </html>

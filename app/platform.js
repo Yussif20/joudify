@@ -10,7 +10,7 @@
   var KEYMAP = {
     8: 'BACK', 70: 'YELLOW', 72: 'BLUE', 32: 'PAUSE', 77: 'MUTE',
     187: 'VOLUP', 107: 'VOLUP', 189: 'VOLDN', 109: 'VOLDN',
-    65: 'RED', 83: 'GREEN', 82: 'ASPECT', 86: 'EXT', 76: 'LOCK'
+    65: 'RED', 83: 'GREEN', 82: 'ASPECT', 86: 'EXT', 76: 'LOCK', 75: 'KID', 80: 'PROF', 68: 'DL'
   };
 
   function names(list) {
@@ -76,7 +76,7 @@
     showPassword: false,
     canPickFile: !!window.FileReader,
     formats: ['m3u8', 'ts'], /* live engines this platform can try */
-    label: { fav: 'F', hide: 'H', page: 'PgUp / PgDn', back: 'Esc', ok: 'Enter', audio: 'A', subs: 'S', aspect: 'R', ext: 'V', lock: 'L' },
+    label: { fav: 'F', hide: 'H', page: 'PgUp / PgDn', back: 'Esc', ok: 'Enter', audio: 'A', subs: 'S', aspect: 'R', ext: 'V', lock: 'L', kid: 'K', dl: 'D' },
     favHelp: 'Press F on any channel, movie or series to add it.',
     tabsHint: '  ·  <b>F11</b> full screen',
     cantPlay: 'Cannot play this video here. Press V to open it in VLC.',

@@ -26,7 +26,7 @@ async function launch(dir) {
   const keys = async (...ks) => { for (const k of ks) { await pg.keyboard.press(k); await sleep(40); } };
   const playing = (min) => pg.waitForFunction((m) => document.getElementById('video').currentTime > m, min || 0.5, { timeout: 20000 }).then(() => true, () => false);
   const shot = (name) => { fs.mkdirSync(path.join(__dirname, 'out'), { recursive: true }); return pg.screenshot({ path: path.join(__dirname, 'out', name + '.png') }); };
-  const tab = async (n) => { for (let i = 0; i < 8 && !(await pg.evaluate(() => window.IPTV.ui.screen === 'main' && window.IPTV.ui.zone === 'tabs')); i++) { await pg.keyboard.press('Escape'); await sleep(120); } for (let i = 0; i < 6; i++) await pg.keyboard.press('ArrowLeft'); for (let i = 0; i < n; i++) await pg.keyboard.press('ArrowRight'); await sleep(150); };
+  const tab = async (n) => { for (let i = 0; i < 8 && !(await pg.evaluate(() => window.IPTV.ui.screen === 'main' && window.IPTV.ui.zone === 'tabs')); i++) { await pg.keyboard.press('Escape'); await sleep(120); } if (typeof n === 'string') n = await pg.evaluate((id) => window.IPTV.TABS.map((x) => x.id).indexOf(id), n); for (let i = 0; i < 8; i++) await pg.keyboard.press('ArrowLeft'); for (let i = 0; i < n; i++) await pg.keyboard.press('ArrowRight'); await sleep(150); };
   return { app, pg, dir, keys, playing, errors, shot, tab, text: (sel) => pg.innerText(sel), ev: (f, a) => pg.evaluate(f, a), close: () => app.close() };
 }
 async function login(t, user, pass) {
@@ -85,10 +85,10 @@ tests.search = async () => {
   await t.pg.fill('#q', 'test show'); await sleep(700); await t.pg.click('#items .cell >> nth=0'); await t.pg.waitForSelector('#strip.tall');
   await t.pg.click('#items .row >> nth=0'); await t.playing(0.3); await t.keys('f'); await sleep(200);
   check('F while watching an episode favorites the series', (await t.text('#toast')).includes('Series added') && await t.pg.locator('#osdTitle .star').count() === 1);
-  await t.keys('Escape'); await t.tab(0); await t.pg.click('#items .row >> nth=4'); await t.playing();
+  await t.keys('Escape'); await t.tab('live'); await t.pg.click('#items .row >> nth=4'); await t.playing();
   await t.pg.mouse.move(300, 300); await t.pg.mouse.move(310, 310); await sleep(350); await t.pg.click('[data-a=fav]'); await sleep(200);
   check('Favorite button in the player', (await t.text('[data-a=fav]')).includes('In favorites'));
-  await t.keys('Escape'); await t.tab(3); await t.keys('ArrowDown'); await sleep(200);
+  await t.keys('Escape'); await t.tab('fav'); await t.keys('ArrowDown'); await sleep(200);
   const favs = await t.text('#items');
   check('favorites list has all four, shown as posters', ['Channel 1', 'Test Show', 'Series', 'Live'].every((x) => favs.includes(x)) && await t.pg.locator('#items .cell').count() === 4);
   await t.keys('ArrowDown', 'ArrowDown'); await sleep(150);
@@ -137,7 +137,7 @@ tests.race = async () => {
   await t.pg.waitForSelector('#login:not(.hidden)');
   await t.pg.fill('#fServer', SERVER); await t.pg.fill('#fUser', 'user'); await t.pg.fill('#fPass', 'p@ss/1'); await t.pg.click('[data-f=go]');
   await t.pg.waitForSelector('#main:not(.hidden)');
-  for (let i = 0; i < 5; i++) await t.keys('ArrowRight');              // Settings while the list is still loading
+  await t.pg.click('#tabs .tab >> text=Settings');              // Settings while the list is still loading
   await t.keys('ArrowDown'); await t.pg.click('text=Accounts and playlists'); await t.pg.click('text=Remove the active one');
   await t.pg.waitForSelector('#login:not(.hidden)');
   await t.pg.fill('#fUser', 'user2'); await t.pg.fill('#fPass', 'pass2'); await t.pg.click('[data-f=go]');
@@ -152,13 +152,13 @@ tests.accounts = async () => {
   const t = await launch(); await login(t);
   await t.keys('ArrowDown', 'ArrowRight', 'f');
   check('favorite added on account 1', await t.pg.locator('#items .star').count() === 1);
-  await t.tab(5); await t.pg.click('text=Accounts and playlists'); await t.pg.click('text=Add another account');
+  await t.tab('settings'); await t.pg.click('text=Accounts and playlists'); await t.pg.click('text=Add another account');
   await t.pg.waitForSelector('#login:not(.hidden)');
   check('add screen has Cancel', await t.pg.isVisible('[data-f=cancel]'));
   await t.pg.fill('#fServer', SERVER); await t.pg.fill('#fUser', 'user2'); await t.pg.fill('#fPass', 'pass2'); await t.pg.click('[data-f=go]');
   await t.pg.waitForFunction(() => document.getElementById('items').textContent.indexOf('Other 1') >= 0);
   check('second account has its own list and no favorites', await t.pg.locator('#items .star').count() === 0);
-  await t.tab(5); await t.pg.click('text=Accounts and playlists');
+  await t.tab('settings'); await t.pg.click('text=Accounts and playlists');
   check('both accounts listed', await t.pg.locator('#items .row').count() === 4);
   await t.pg.click('#items .row >> nth=0');
   await t.pg.waitForFunction(() => document.getElementById('items').textContent.indexOf('Channel') >= 0, null, { timeout: 15000 });
@@ -215,7 +215,7 @@ tests.epg = async () => {
   await t.keys('Enter'); await t.pg.waitForSelector('#player:not(.hidden)'); await t.playing(); await t.keys('Enter'); await sleep(300);
   check('EPG in the player overlay', (await t.text('#osdEpg')).includes('News at 1001'));
   await t.shot('player-live');
-  await t.keys('Escape'); await t.tab(3); await t.keys('ArrowDown', 'ArrowDown'); await sleep(200);
+  await t.keys('Escape'); await t.tab('fav'); await t.keys('ArrowDown', 'ArrowDown'); await sleep(200);
   check('recently watched lists the channel', (await t.text('#items')).includes('Channel 1'));
   await t.close();
 };
@@ -241,7 +241,7 @@ tests.grid = async () => {
   await t.keys('Enter'); await t.playing(0.3);
   check('resume starts at the saved position', await t.ev(() => document.getElementById('video').currentTime) > 95);
   await t.keys('Escape', 'Escape');
-  await t.tab(5); await t.pg.click('text=Movies and series view'); await t.tab(1); await t.pg.waitForSelector('#items .row');
+  await t.tab('settings'); await t.pg.click('text=Movies and series view'); await t.tab('vod'); await t.pg.waitForSelector('#items .row');
   check('list view setting', await t.pg.locator('#items .cell').count() === 0 && await t.pg.locator('#items .row').count() === 9);
   await t.close();
 };
@@ -264,9 +264,9 @@ tests.series = async () => {
   check('and it removes again', (await t.text('#strip .sfav')).includes('Add series'));
   await t.shot('series-fav');
   await t.ev(() => { const r = window.IPTV.user.recent; for (let i = 0; i < r.length; i++) delete r[i].sr; });   // as saved by the previous version
-  await t.tab(3); await t.keys('ArrowDown', 'ArrowDown', 'ArrowRight', 'Enter'); await t.playing(0.3); await t.keys('f'); await sleep(600);
+  await t.tab('fav'); await t.keys('ArrowDown', 'ArrowDown', 'ArrowRight', 'Enter'); await t.playing(0.3); await t.keys('f'); await sleep(600);
   check('F on an old recently-watched episode still favorites the series', (await t.text('#toast')).includes('Series added') && await t.pg.locator('#osdTitle .star').count() === 1);
-  await t.keys('Escape'); await t.tab(2); await t.pg.waitForSelector('#items .cell');
+  await t.keys('Escape'); await t.tab('series'); await t.pg.waitForSelector('#items .cell');
   check('back returns to the series grid', true);
   await t.close();
 };
@@ -280,7 +280,7 @@ tests.m3u = async () => {
   check('M3U channels and groups', (await t.text('#items')).includes('List Channel 1') && (await t.text('#cats')).includes('Sports'));
   check('no EPG strip for playlists', !(await t.pg.isVisible('#strip')));
   await t.keys('ArrowDown', 'ArrowRight', 'Enter'); check('M3U channel plays', await t.playing());
-  await t.keys('Escape'); await t.tab(1); await t.pg.waitForSelector('#items .cell');
+  await t.keys('Escape'); await t.tab('vod'); await t.pg.waitForSelector('#items .cell');
   check('M3U movies', await t.pg.locator('#items .cell').count() === 3);
   await t.keys('ArrowDown', 'ArrowRight', 'Enter'); check('M3U movie plays directly', await t.playing(0.3));
   await t.keys('Escape'); await t.close();
@@ -311,7 +311,7 @@ tests.mouse = async () => {
   check('full screen button', await t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen()));
   await t.keys('Escape'); await sleep(700);
   check('Esc leaves full screen first, player stays', !(await t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen())) && await t.pg.isVisible('#player'));
-  await t.keys('Escape'); await t.tab(1); await t.pg.waitForSelector('#items .cell');
+  await t.keys('Escape'); await t.tab('vod'); await t.pg.waitForSelector('#items .cell');
   await t.pg.click('#items .cell >> nth=1'); await t.pg.waitForSelector('.detail'); await t.pg.click('.dbtn >> nth=0');
   await t.playing(0.3); await t.pg.mouse.move(400, 300); await sleep(350);
   const bb = await t.pg.locator('#barTrack').boundingBox();
@@ -345,6 +345,83 @@ tests.tracks = async () => {
   await t.pg.mouse.move(300, 300); await t.pg.mouse.move(310, 310); await sleep(350);
   await t.pg.click('[data-a=subs]'); await t.pg.waitForSelector('#pmenu:not(.hidden)'); await t.pg.click('#pmenu .row >> nth=0'); await sleep(500);
   check('subtitles turn off from the mouse menu', await showing() === 0);
+  await t.close();
+};
+
+tests.profiles = async () => {
+  mock.state.mode = 'hls';
+  let t = await launch(); await login(t);
+  const tabs = () => t.text('#tabs');
+  const row = (txt) => t.pg.click('#items .row >> text=' + txt);
+  check('no kid icons and no profile button before a kid profile exists', await t.pg.locator('.kidb').count() === 0 && !(await t.pg.isVisible('#profBtn')));
+  await t.tab('settings'); await row('Profiles'); await row('Add a kid profile');
+  await t.pg.waitForSelector('#prompt:not(.hidden)'); await t.pg.keyboard.type('Lina'); await t.keys('Enter'); await sleep(200);
+  check('kid profile created and opened', (await t.text('#itemsHead')).includes('Lina') && await t.ev(() => window.IPTV.kids().length) === 1);
+  await row('Daily screen time'); await sleep(150);
+  check('screen time limit set to 30 min', (await t.text('#items')).includes('30 min'));
+  await t.shot('profile-edit');
+  await t.keys('Escape'); await sleep(150);
+  check('Back returns to the profile list', (await t.text('#items')).includes('Lina') && (await t.text('#items')).includes('Add a profile'));
+  check('profile button appears', await t.pg.isVisible('#profBtn'));
+  // choose what she sees: one channel, one movie category, one series
+  await t.tab('live'); await t.keys('ArrowDown', 'ArrowRight', 'k'); await sleep(200);
+  check('K adds a channel to the kid profile', await t.pg.locator('#items .kidb.on').count() === 1 && (await t.text('#toast')).includes('Lina'));
+  await t.tab('vod'); await t.pg.waitForFunction(() => document.getElementById('itemsHead').textContent.indexOf('30') >= 0);
+  await t.keys('ArrowDown', 'ArrowDown', 'k'); await sleep(200);
+  check('K on a category allows the whole category', await t.pg.locator('#cats .kidb.on').count() === 1);
+  await t.tab('series'); await t.pg.waitForSelector('#items .cell, #items .row'); await t.keys('ArrowDown', 'ArrowRight', 'k'); await sleep(200);
+  check('K adds a series', await t.pg.locator('#items .kidb.on').count() === 1);
+  await t.shot('kid-marks');
+  // switch to her
+  await t.pg.click('#profBtn'); await t.pg.waitForSelector('#profiles:not(.hidden)'); await t.shot('profiles');
+  check('profile screen shows both', await t.pg.locator('#profCards .pcard').count() === 2);
+  await t.keys('ArrowRight', 'Enter'); await t.pg.waitForSelector('#items.kidgrid .cell');
+  await t.pg.waitForFunction(() => document.querySelectorAll('#items .cell').length > 2);
+  const tb = await tabs();
+  check('kid tabs only', tb.includes('My shows') && tb.includes('Continue watching') && !tb.includes('Settings') && !tb.includes('Search') && !tb.includes('Live'));
+  const all = await t.ev(() => window.IPTV.V.viewItems().map((x) => x.t + ':' + x.n));
+  check('kid sees the channel, the series and the category movies only', all.filter((x) => x.indexOf('live:') === 0).length === 1 && all.filter((x) => x.indexOf('series:') === 0).length === 1 && all.filter((x) => x.indexOf('vod:') === 0).length > 0 && all.filter((x) => x.indexOf('vod:') === 0).length < 30);
+  check('no left pane, no favorite stars', !(await t.pg.isVisible('#left')) && await t.pg.locator('#items .favb').count() === 0);
+  await t.shot('kid');
+  await t.keys('ArrowDown'); await t.keys('f', 'h', '5'); await sleep(200);
+  check('favorite, hide and number keys do nothing for a kid', await t.ev(() => window.IPTV.user.favs.length) === 0 && !(await t.pg.isVisible('#num')));
+  await t.keys('Enter'); await t.pg.waitForSelector('#player:not(.hidden)');
+  check('kid plays an item', await t.playing());
+  await t.pg.mouse.move(300, 300); await t.pg.mouse.move(320, 320); await sleep(350);
+  check('player has no Favorite / VLC buttons for a kid', await t.pg.locator('[data-a=fav]').count() === 0 && await t.pg.locator('[data-a=ext]').count() === 0);
+  await t.keys('Escape'); await t.pg.waitForSelector('#main:not(.hidden)');
+  await t.tab('kcont'); await sleep(200);
+  check('Continue watching has what she watched', await t.pg.locator('#items .cell').count() === 1);
+  // screen time
+  await t.tab('kshows');
+  check('hint shows time left', (await t.text('#hint')).includes('Time left today'));
+  await t.ev(() => window.IPTV.tickUsage(1785));
+  await t.keys('ArrowDown', 'Enter'); await t.pg.waitForSelector('#player:not(.hidden)'); await t.playing();
+  check('playback stops when the time is used up', await t.pg.waitForSelector('#timeup:not(.hidden)', { timeout: 30000 }).then(() => true, () => false) && !(await t.pg.isVisible('#player')));
+  await t.shot('timeup');
+  await t.keys('Enter'); await t.pg.waitForSelector('#profiles:not(.hidden)'); await t.keys('Enter'); await t.pg.waitForSelector('#items .cell');
+  await t.keys('ArrowDown', 'Enter'); await sleep(300);
+  check('cannot start another video after the limit', await t.pg.isVisible('#timeup') && !(await t.pg.isVisible('#player')));
+  await t.keys('Enter'); await t.keys('ArrowLeft', 'Enter'); await t.pg.waitForSelector('#items .row');
+  check('back in the parent profile', (await tabs()).includes('Settings') && await t.ev(() => !window.IPTV.isKid()));
+  await t.tab('settings'); await row('Profiles'); await row('Lina'); await row('Add 30 minutes'); await sleep(150);
+  check('extra time is added', await t.ev(() => window.IPTV.timeLeft(window.IPTV.kids()[0])) > 1700);
+  await row('Start the app in this profile'); await sleep(150);
+  await t.close();
+  t = await launch(t.dir); await t.pg.waitForSelector('#items.kidgrid .cell');
+  check('app starts in the kid profile', (await tabs()).includes('My shows') && await t.ev(() => window.IPTV.isKid()));
+  await t.keys('ArrowDown', 'Enter'); await t.pg.waitForSelector('#player:not(.hidden)');
+  check('she can watch again after extra time', await t.playing());
+  await t.keys('Escape'); await t.pg.waitForSelector('#main:not(.hidden)');
+  await t.pg.click('#tabs .tab >> text=Switch profile'); await t.pg.waitForSelector('#profiles:not(.hidden)');
+  await t.keys('ArrowLeft', 'Enter'); await t.pg.waitForSelector('#items .row');
+  check('Switch profile tab leads back to the parent', await t.ev(() => !window.IPTV.isKid()));
+  // unmark and delete
+  await t.tab('live'); await t.keys('ArrowDown', 'ArrowRight', 'k'); await sleep(200);
+  check('K again removes the channel', await t.pg.locator('#items .kidb.on').count() === 0);
+  await t.tab('settings'); await row('Profiles'); await row('Lina'); await row('Delete this profile'); await sleep(200);
+  check('profile deleted', await t.ev(() => window.IPTV.profiles.list.length) === 1 && !(await t.pg.isVisible('#profBtn')));
+  check('no console errors', t.errors.length === 0);
   await t.close();
 };
 

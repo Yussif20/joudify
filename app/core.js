@@ -8,16 +8,23 @@
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, ESC: 27,
     RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406,
     PLAY: 415, PAUSE: 19, STOP: 413, FF: 417, RW: 412, CHUP: 33, CHDN: 34, HOME: 36, END: 35,
-    MUTE: 1001, VOLUP: 1002, VOLDN: 1003, ASPECT: 1004, EXT: 1005, LOCK: 1006
+    MUTE: 1001, VOLUP: 1002, VOLDN: 1003, ASPECT: 1004, EXT: 1005, LOCK: 1006, KID: 1007, PROF: 1008, DL: 1009, DEL: 46
   };
-  A.TABS = [
+  /* every section that exists; A.TABS holds the ones the current profile sees (A.setTabs) */
+  A.ALL_TABS = [
     { id: 'live', name: 'Live TV' },
     { id: 'vod', name: 'Movies' },
     { id: 'series', name: 'Series' },
     { id: 'fav', name: 'Favorites' },
     { id: 'search', name: 'Search' },
-    { id: 'settings', name: 'Settings' }
+    { id: 'dl', name: 'Downloads' },
+    { id: 'settings', name: 'Settings' },
+    { id: 'kshows', name: 'My shows' },
+    { id: 'kcont', name: 'Continue watching' },
+    { id: 'kswitch', name: 'Switch profile' }
   ];
+  A.TABS = [];
+  A.offline = false;   /* started without a connection: downloads only */
   A.TEST = /[?&]test=1/.test(location.search);
 
   A.$ = function (id) { return document.getElementById(id); };
@@ -76,8 +83,19 @@
   A.saveSettings = function () { A.store.set('settings', A.settings); };
 
   /* ---------- per-account data: favorites, hidden categories, positions ---------- */
-  var USER_KEYS = ['favs', 'hidden', 'pos', 'last', 'recent'];
-  function emptyUser() { return { favs: [], hidden: { live: {}, vod: {}, series: {} }, pos: {}, last: null, recent: [] }; }
+  var USER_KEYS = ['favs', 'hidden', 'pos', 'last', 'recent', 'allow'];
+  function emptyAllow() { return { items: [], cats: { live: {}, vod: {}, series: {} } }; }
+  function fixAllow(a) {
+    var t = ['live', 'vod', 'series'], i;
+    if (!a || typeof a !== 'object') return emptyAllow();
+    if (!(a.items instanceof Array)) a.items = [];
+    if (!a.cats || typeof a.cats !== 'object') a.cats = {};
+    for (i = 0; i < t.length; i++) if (!a.cats[t[i]] || typeof a.cats[t[i]] !== 'object') a.cats[t[i]] = {};
+    return a;
+  }
+  A.fixAllow = fixAllow;
+  /* allow: what a kid profile may watch (single items and whole categories) */
+  function emptyUser() { return { favs: [], hidden: { live: {}, vod: {}, series: {} }, pos: {}, last: null, recent: [], allow: emptyAllow() }; }
   A.user = emptyUser();
   A.userId = '';
   A.favIdx = {};
@@ -95,6 +113,7 @@
       else if (k === 'last' && v) u.last = v;
     }
     for (i = 0; i < t.length; i++) if (!u.hidden[t[i]] || typeof u.hidden[t[i]] !== 'object') u.hidden[t[i]] = {};
+    u.allow = fixAllow(u.allow);
     A.user = u;
     A.rebuildFavIdx();
   };
@@ -117,12 +136,38 @@
   /* ---------- UI state ---------- */
   A.ui = { screen: 'login', tab: 0, zone: 'tabs', st: {}, sub: null, backAt: 0 };
   A.resetLists = function () {
-    for (var i = 0; i < A.TABS.length; i++) {
-      A.ui.st[A.TABS[i].id] = { catSel: 0, catTop: 0, itemSel: 0, itemTop: 0, cats: [], items: [] };
+    for (var i = 0; i < A.ALL_TABS.length; i++) {
+      A.ui.st[A.ALL_TABS[i].id] = { catSel: 0, catTop: 0, itemSel: 0, itemTop: 0, cats: [], items: [] };
     }
     A.ui.sub = null;
   };
   A.resetLists();
+
+  /* ---------- profiles ---------- */
+  A.profiles = (function () {
+    var p = A.store.get('profiles', null);
+    if (p && p.list instanceof Array && p.list.length && p.list[0] && p.list[0].id === 'p0') return p;
+    return { list: [{ id: 'p0', name: 'Me', kid: false, limit: 0 }], startIn: '' };
+  })();
+  A.profile = A.profiles.list[0];
+  A.saveProfiles = function () { A.store.set('profiles', A.profiles); };
+  A.isKid = function () { return !!A.profile.kid; };
+  A.kids = function () { var out = [], i; for (i = 0; i < A.profiles.list.length; i++) if (A.profiles.list[i].kid) out.push(A.profiles.list[i]); return out; };
+  /* storage key for one profile's data on one account; the first profile keeps the old key */
+  A.userKey = function (accId, p) { p = p || A.profile; return p.id === 'p0' ? accId : accId + '.' + p.id; };
+  A.setTabs = function () {
+    var ids, out = [], i, j, many = A.profiles.list.length > 1;
+    if (A.offline) ids = many ? ['dl', 'kswitch'] : ['dl'];
+    else if (A.isKid()) ids = ['kshows', 'kcont', 'dl', 'kswitch'];
+    else ids = ['live', 'vod', 'series', 'fav', 'search', 'dl', 'settings'];
+    for (i = 0; i < ids.length; i++) {
+      if (ids[i] === 'dl' && !A.plat.hasDownloads) continue;
+      for (j = 0; j < A.ALL_TABS.length; j++) if (A.ALL_TABS[j].id === ids[i]) out.push(A.ALL_TABS[j]);
+    }
+    A.TABS = out;
+    if (A.ui.tab >= out.length) A.ui.tab = 0;
+  };
+  A.setTabs();
   /* bumped whenever row content changes without the list itself changing */
   A.ver = 0;
   A.touch = function () { A.ver++; };

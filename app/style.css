@@ -217,3 +217,49 @@ body.noleft #left { display: none; }
 .sfav { display: inline-block; margin-right: 1.5vw; padding: 0 1vw; border-radius: .8vh; background: #232b35; color: #c9d1d9; cursor: pointer; }
 .sfav.on { color: #ffd33d; }
 .sfav:hover { background: #2f81f7; color: #fff; }
+
+/* ---------- profiles ---------- */
+#profBtn { margin-right: .8vw; max-width: 16vw; overflow: hidden; text-overflow: ellipsis; }
+#profTitle { text-align: center; font-size: 5vh; margin-top: 20vh; }
+#profCards { display: flex; justify-content: center; flex-wrap: wrap; margin-top: 6vh; }
+.pcard { width: 22vh; margin: 0 2vw 3vh; padding: 2vh 1vw; border-radius: 1.5vh; text-align: center; border: .4vh solid transparent; cursor: pointer; }
+.pcard .pav { width: 16vh; height: 16vh; line-height: 16vh; border-radius: 50%; margin: 0 auto 2vh; font-size: 8vh; background: #2f81f7; color: #fff; }
+.pcard.kid .pav { background: #3fb950; }
+.pcard .pnm { font-size: 3vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard .pk { color: #9aa4b1; font-size: 2.1vh; min-height: 3vh; }
+.pcard.foc { border-color: #2f81f7; background: #18202a; }
+.plat-pc .pcard:hover { background: #1c232c; }
+#timeupBox { width: 50vw; margin: 25vh auto 0; text-align: center; }
+#timeupTitle { font-size: 5vh; } #timeupMsg { color: #9aa4b1; margin: 2vh 0 5vh; }
+#timeupBtn { cursor: pointer; }
+
+/* kid screen: fewer, larger posters */
+#items.grid.kidgrid .cell { width: 20%; height: 37vh; }
+#items.grid.kidgrid .cell .ph { height: 30.5vh; }
+#items.grid.kidgrid .cell .ct { height: 4.4vh; line-height: 4.4vh; font-size: 2.5vh; }
+#items.grid.kidgrid .phname { font-size: 3vh; max-height: 20vh; }
+
+/* "allowed for the kid profile" mark, next to the favorite star */
+.kidb { color: #c9d1d9; opacity: 0; cursor: pointer; }
+.row .kidb { margin-left: .6vw; padding: 1vh .6vw; font-size: 2.8vh; }
+.cell .kidb { position: absolute; right: .5vh; top: 4.6vh; font-size: 2.6vh; background: rgba(0,0,0,.7); border-radius: .5vh; padding: .2vh .8vh; }
+.kidb.on { color: #3fb950; opacity: 1; }
+.row:hover .kidb, .cell:hover .kidb { opacity: .75; }
+.row:hover .kidb.on, .cell:hover .kidb.on { opacity: 1; }
+.kidb:hover { color: #3fb950; }
+.skid { display: inline-block; margin-right: 1.5vw; padding: 0 1vw; border-radius: .8vh; background: #232b35; color: #c9d1d9; cursor: pointer; }
+.skid.on { color: #3fb950; }
+.skid:hover { background: #2f81f7; color: #fff; }
+
+/* small choice list and text prompt */
+#pick, #promptBox {
+  position: absolute; left: 35vw; top: 25vh; width: 30vw; z-index: 40;
+  background: rgba(21,26,32,.98); border: 1px solid #3a4450; border-radius: 1vh; padding: 1vh;
+}
+#pick .row { height: 7vh; cursor: pointer; }
+#prompt { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 40; background: rgba(0,0,0,.5); }
+#promptBox { padding: 2vh 1.5vw; }
+#promptTitle { color: #9aa4b1; margin-bottom: 1.5vh; }
+#promptIn { width: 100%; box-sizing: border-box; height: 7vh; background: #0f1216; border: .3vh solid #2f81f7; border-radius: 1vh; color: #fff; font-size: 2.8vh; padding: 0 1vw; font-family: inherit; outline: 0; }
+#promptBtns { display: flex; justify-content: flex-end; margin-top: 2vh; }
+.k-g { color: #3fb950; }

@@ -3,14 +3,18 @@
 (function () {
   'use strict';
   var A = window.IPTV, $ = A.$, esc = A.esc, show = A.show, setHtml = A.setHtml, P = A.plat, ui = A.ui;
-  var COLS = 7, GROWS = 3;
   var TYPE_LABEL = { live: 'Live', vod: 'Movie', series: 'Series', episode: 'Episode' };
-  var V = A.V = { COLS: COLS, GROWS: GROWS };
+  var V = A.V = {};
 
   function curTab() { return A.TABS[ui.tab].id; }
   function isLib(id) { return id === 'live' || id === 'vod' || id === 'series'; }
   function subKind() { return ui.sub ? ui.sub.kind : ''; }
-  function hasLeft(id) { var k = subKind(); return k ? k === 'episodes' : id !== 'settings'; }
+  function kidTab(id) { return id === 'kshows' || id === 'kcont'; }
+  /* kid screens use fewer, larger posters */
+  function cols(id) { return kidTab(id || curTab()) ? 5 : 7; }
+  function grows(id) { return kidTab(id || curTab()) ? 2 : 3; }
+  V.cols = cols; V.grows = grows; V.kidTab = kidTab;
+  function hasLeft(id) { var k = subKind(); return k ? k === 'episodes' : (id !== 'settings' && id !== 'dl' && id !== 'kswitch' && !kidTab(id)); }
   function anyHidden(type) { var h = A.user.hidden[type], k; for (k in h) if (h.hasOwnProperty(k)) return true; return false; }
   function viewState() { return ui.sub ? ui.sub : ui.st[curTab()]; }
   function viewItems() { return viewState().items; }
@@ -18,6 +22,7 @@
   /* posters for movies and series, and for search / favorites unless filtered to live TV */
   function gridOn(id) {
     var s, c;
+    if (kidTab(id)) return !ui.sub;
     if (ui.sub || !A.settings.grid) return false;
     if (id === 'vod' || id === 'series') return true;
     if (id !== 'search' && id !== 'fav') return false;
@@ -63,6 +68,8 @@
     if (A.isXtream()) rows.push({ set: 'fmt', n: 'Live stream format', v: S.fmt === 'ts' ? 'MPEG-TS' : 'HLS' });
     rows.push({ set: 'reload', n: 'Reload channel lists from the server', v: '' });
     rows.push({ set: 'accounts', n: 'Accounts and playlists', v: A.accounts.length + ' saved' });
+    rows.push({ set: 'profiles', n: 'Profiles (add a kid profile, screen time)', v: A.profile.name });
+    if (A.profiles.list.length > 1) rows.push({ set: 'switchProf', n: 'Switch profile', v: '' });
     rows.push({ set: 'info', n: A.accountInfo, v: '' });
     return rows;
   }
@@ -99,6 +106,12 @@
       out = searchItems(cat ? cat.id : '*');
     } else if (id === 'settings') {
       out = settingsRows();
+    } else if (id === 'kshows') {
+      out = A.kidItems();
+    } else if (id === 'kcont') {
+      out = A.user.recent.slice(0);
+    } else if (id === 'dl' && A.dlRows) {
+      out = A.dlRows();
     }
     s.items = out;
     if (s.itemSel >= out.length) s.itemSel = Math.max(0, out.length - 1);
@@ -124,6 +137,8 @@
     if (p && p.s > 60) out.push({ act: 'resume', n: 'Resume from ' + A.fmtTime(p.s) });
     out.push({ act: 'play', n: out.length ? 'Play from the start' : 'Play' });
     out.push({ act: 'fav', n: A.favIdx[A.itemKey(sub.item)] ? 'Remove from favorites' : 'Add to favorites' });
+    if (A.canMarkKids()) out.push({ act: 'kid', n: A.kidLabel(sub.item) });
+    if (A.dlButton) A.dlButton(sub, out);
     sub.items = out;
     if (sub.itemSel >= out.length) sub.itemSel = out.length - 1;
   };
@@ -150,6 +165,7 @@
     return top;
   }
   function winGrid(vs, len) {
+    var COLS = cols(), GROWS = grows();
     var selRow = Math.floor(vs.itemSel / COLS), topRow = Math.floor(vs.itemTop / COLS), rows = Math.ceil(len / COLS);
     if (selRow < topRow) topRow = selRow;
     if (selRow >= topRow + GROWS) topRow = selRow - GROWS + 1;
@@ -159,10 +175,11 @@
     return vs.itemTop;
   }
 
-  function catRow(c, i, sel, foc) {
+  function catRow(c, i, sel, foc, type) {
     return '<div class="row' + (sel ? ' sel' : '') + (sel && foc ? ' foc' : '') + (c.hidden ? ' dim' : '') +
       '" data-i="' + i + '"><span class="nm" dir="auto">' + esc(c.name) + '</span>' +
-      (c.hidden ? '<span class="badge">hidden</span>' : '') + '</div>';
+      (c.hidden ? '<span class="badge">hidden</span>' : '') +
+      (type && c.id !== '*' && A.canMarkKids() ? '<span class="kidb' + (A.kidCatMarked(type, c.id) ? ' on' : '') + '" data-kid="1" title="Kid profile: whole category">&#9786;</span>' : '') + '</div>';
   }
   function itemRow(it, i, mixed, nums) {
     var img = A.imgUrl(it.i);
@@ -175,14 +192,15 @@
       (img ? '<img src="' + esc(img) + '">' : '<span class="noimg"></span>') +
       '<span class="nm" dir="auto">' + esc(it.st && mixed ? it.st + '  ·  ' + it.n : it.n) + '</span>' +
       (mixed ? '<span class="badge">' + TYPE_LABEL[it.t] + '</span>' : '') +
-      (it.t === 'episode' ? '' : '<span class="favb' + (A.isFav(it) ? ' on star' : '') + '" data-fav="1" title="Favorite">&#9733;</span>') + '</div>';
+      (it.t === 'episode' || A.isKid() ? '' : '<span class="favb' + (A.isFav(it) ? ' on star' : '') + '" data-fav="1" title="Favorite">&#9733;</span>' + (A.canMarkKids() ? '<span class="kidb' + (A.kidMarked(it) ? ' on' : '') + '" data-kid="1" title="Kid profile">&#9786;</span>' : '') + '') +
+      (A.dlMark ? A.dlMark(it) : '') + '</div>';
   }
   function cell(it, i, mixed) {
     var img = A.imgUrl(it.i);
     return '<div class="cell" data-i="' + i + '"><div class="ph' + (it.t === 'live' ? ' logo' : '') + '">' +
       (img ? '<img src="' + esc(img) + '">' : '<span class="phname" dir="auto">' + esc(it.n) + '</span>') +
       (it.r ? '<span class="rate">&#9733; ' + esc(it.r) + '</span>' : '') +
-      '<span class="favb' + (A.isFav(it) ? ' on cstar' : '') + '" data-fav="1" title="Favorite">&#9733;</span>' +
+      (A.isKid() ? '' : '<span class="favb' + (A.isFav(it) ? ' on cstar' : '') + '" data-fav="1" title="Favorite">&#9733;</span>' + (A.canMarkKids() ? '<span class="kidb' + (A.kidMarked(it) ? ' on' : '') + '" data-kid="1" title="Kid profile">&#9786;</span>' : '') + '') +
       (mixed ? '<span class="ctype">' + TYPE_LABEL[it.t] + '</span>' : '') +
       '</div><div class="ct" dir="auto">' + esc(it.st ? it.st + '  ·  ' + it.n : it.n) + '</div></div>';
   }
@@ -213,6 +231,9 @@
   function emptyText(id) {
     var k = subKind(), w;
     if (k === 'episodes') return ui.sub.loading ? 'Loading episodes...' : 'No episodes found';
+    if (id === 'kshows') return 'Nothing here yet. A parent can add shows from their own profile.';
+    if (id === 'kcont') return 'Nothing watched yet.';
+    if (id === 'dl') return 'No downloads yet. Use Download on a movie or an episode.';
     if (isLib(id)) return A.loading(id) ? 'Loading...' : (A.data[id] ? 'Nothing in this category' : 'Could not load. Open Settings > Reload channel lists.');
     if (id === 'fav') {
       if (ui.st.fav.cats[ui.st.fav.catSel] && ui.st.fav.cats[ui.st.fav.catSel].id === 'recent') return 'Nothing watched yet.';
@@ -230,13 +251,19 @@
     var L = P.label, k = subKind();
     var y = L.fav ? '<b>' + L.fav + '</b>' : '<span class="k-y">&#9632; Yellow</span>';
     var b = L.hide ? '<b>' + L.hide + '</b>' : '<span class="k-b">&#9632; Blue</span>';
-    var pg = '<b>' + L.page + '</b>', bk = '<b>' + L.back + '</b>', ok = '<b>OK</b>';
-    if (k === 'detail') return ok + ' select  ·  <b>Left / Right</b> choose  ·  ' + y + ' favorite  ·  ' + bk;
+    var pg = '<b>' + L.page + '</b>', bk = '<b>' + L.back + '</b>', ok = '<b>OK</b>', left;
+    var kd = A.canMarkKids() ? '  ·  ' + (L.kid ? '<b>' + L.kid + '</b>' : '<span class="k-g">&#9632; Green</span>') + ' kid profile' : '';
+    if (A.isKid()) {
+      left = A.timeLeft();
+      return ok + ' watch' + (left === Infinity ? '' : '  ·  Time left today: <b>' + Math.max(0, Math.ceil(left / 60)) + ' min</b>');
+    }
+    if (id === 'dl' && A.dlHint) return A.dlHint();
+    if (k === 'detail') return ok + ' select  ·  <b>Left / Right</b> choose  ·  ' + y + ' favorite' + kd + '  ·  ' + bk;
     if (k === 'accounts') return ok + ' switch / select  ·  ' + bk;
     if (ui.zone === 'cats' && k === 'episodes') return ok + ' open season  ·  ' + bk;
-    if (ui.zone === 'cats' && isLib(id)) return ok + ' open  ·  ' + b + ' hide / un-hide category  ·  ' + pg + ' page';
-    if (ui.zone === 'items' && id === 'live' && !k) return ok + ' watch  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite  ·  <b>0-9</b> channel number  ·  ' + pg + ' page  ·  ' + bk;
-    if (ui.zone === 'items' && id !== 'settings') return ok + ' ' + (k ? 'play' : 'open') + '  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite  ·  ' + pg + ' page  ·  ' + bk;
+    if (ui.zone === 'cats' && isLib(id)) return ok + ' open  ·  ' + b + ' hide / un-hide category' + kd + '  ·  ' + pg + ' page';
+    if (ui.zone === 'items' && id === 'live' && !k) return ok + ' watch  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite' + kd + '  ·  <b>0-9</b> channel number  ·  ' + bk;
+    if (ui.zone === 'items' && id !== 'settings') return ok + ' ' + (k ? 'play' : 'open') + '  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite' + kd + '  ·  ' + bk;
     if (ui.zone === 'input') return ok + ' type with the keyboard  ·  <b>Down</b> filters and results';
     if (ui.zone === 'tabs') return '<b>Left / Right</b> switch section  ·  <b>Down</b> enter  ·  ' + bk + ' twice to exit' + (P.label.lock ? '  ·  <b>' + P.label.lock + '</b> lock' : '') + (P.tabsHint || '');
     return ok + ' select  ·  ' + bk;
@@ -255,7 +282,9 @@
     if (sub && sub.kind === 'episodes' && sub.info) {
       show(el, true); el.className = 'tall'; stripFor = null;
       setHtml(el, '<div class="smeta"><span class="sfav' + (A.isFav(sub.item) ? ' on' : '') + '" data-fav="1">&#9733; ' +
-        (A.isFav(sub.item) ? 'In favorites' : 'Add series to favorites') + '</span>' + metaLine(sub.info) + '</div><div class="splot" dir="auto">' + esc(sub.info.plot || '') + '</div>');
+        (A.isFav(sub.item) ? 'In favorites' : 'Add series to favorites') + '</span>' +
+        (A.canMarkKids() ? '<span class="skid' + (A.kidMarked(sub.item) ? ' on' : '') + '" data-kid="1">&#9786; ' + esc(A.kidLabel(sub.item)) + '</span>' : '') +
+        (A.dlSeasonBtn ? A.dlSeasonBtn(sub) : '') + metaLine(sub.info) + '</div><div class="splot" dir="auto">' + esc(sub.info.plot || '') + '</div>');
       return;
     }
     if (!epgOn(id)) { show(el, false); stripFor = null; clearTimeout(epgTimer); return; }
@@ -278,11 +307,11 @@
     if (subKind() === 'detail') { box.className = ''; box._list = null; setHtml(box, detailHtml(ui.sub)); return; }
     if (!list.length) { box.className = ''; box._list = null; setHtml(box, '<div class="empty">' + esc(emptyText(id)) + '</div>'); return; }
     if (grid) top = winGrid(vs, list.length); else top = win(vs, 'itemSel', 'itemTop', list.length, rows);
-    end = Math.min(list.length, top + (grid ? COLS * GROWS : rows));
-    sig = [A.ver, top, end, mixed ? 1 : 0, grid ? 1 : 0].join(',');
+    end = Math.min(list.length, top + (grid ? cols(id) * grows(id) : rows));
+    sig = [A.ver, top, end, mixed ? 1 : 0, grid ? 1 : 0, id].join(',');
     if (box._list !== list || box._sig !== sig) {
       for (i = top; i < end; i++) h += grid ? cell(list[i], i, mixed) : itemRow(list[i], i, mixed, id === 'live' && !ui.sub);
-      box.className = grid ? 'grid' : '';
+      box.className = grid ? (kidTab(id) ? 'grid kidgrid' : 'grid') : '';
       box.innerHTML = h; box._h = null; box._list = list; box._sig = sig;
     }
     /* selection only toggles classes, so logos are not reloaded on every key */
@@ -305,6 +334,8 @@
 
     A.setCls(document.body, 'noleft', !hasLeft(id));
     A.setCls($('backBtn'), 'off', ui.zone === 'tabs' && !ui.sub);
+    show($('profBtn'), A.profiles.list.length > 1);
+    $('profBtn').textContent = A.profile.name;
     $('searchBox').className = (id === 'search' && !k ? '' : 'hidden') + (ui.zone === 'input' ? ' foc' : '');
 
     /* categories (or seasons) */
@@ -312,7 +343,7 @@
     h = '';
     top = win(cs, 'catSel', 'catTop', cs.cats.length, 9);
     end = Math.min(cs.cats.length, top + 9);
-    for (i = top; i < end; i++) h += catRow(cs.cats[i], i, i === cs.catSel, ui.zone === 'cats');
+    for (i = top; i < end; i++) h += catRow(cs.cats[i], i, i === cs.catSel, ui.zone === 'cats', !ui.sub && isLib(id) ? id : '');
     setHtml($('cats'), h);
 
     /* items */
@@ -321,6 +352,7 @@
     mixed = !ui.sub && (id === 'fav' || id === 'search');
     if (ui.sub) head = ui.sub.title;
     else if (id === 'settings') head = 'Settings';
+    else if (kidTab(id) || id === 'dl') head = A.TABS[ui.tab].name + (id === 'dl' && A.dlHead ? A.dlHead() : (list.length ? '  ·  ' + list.length : ''));
     else head = (cat ? cat.name : '') + (list.length ? '  ·  ' + list.length : '');
     $('itemsHead').textContent = head;
 
