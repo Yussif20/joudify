@@ -16,7 +16,12 @@ let hold = false;                   // paused while the app is streaming
 let seq = 0, pushTimer = null, saveTimer = null;
 
 const indexFile = () => path.join(app.getPath('userData'), 'downloads.json');
-const defaultDir = () => process.env.IPTV_DL_DIR || path.join(app.getPath('videos'), 'My IPTV');
+// downloads made before the app was renamed stay where they are
+const defaultDir = () => {
+  if (process.env.IPTV_DL_DIR) return process.env.IPTV_DL_DIR;
+  const old = path.join(app.getPath('videos'), 'My IPTV');
+  return fs.existsSync(old) ? old : path.join(app.getPath('videos'), 'Joudify');
+};
 const dir = () => S.dir || defaultDir();
 const find = (id) => S.items.find((r) => r.id === id);
 

@@ -1,10 +1,10 @@
-# My IPTV - PC version
+# Joudify - PC version
 
 An IPTV player for Windows (Electron). Works with Xtream Codes accounts and M3U playlists.
 
 ## Run
 
-Double-click **Start My IPTV.bat** (the first run downloads Electron), or:
+Double-click **Start Joudify.bat** (the first run downloads Electron), or:
 
     npm install
     npm start
@@ -13,11 +13,11 @@ Double-click **Start My IPTV.bat** (the first run downloads Electron), or:
 
     npm run dist
 
-This writes `distMy IPTV Setup.exe`. Run it once: it installs for your Windows user (no
+This writes `distJoudify Setup.exe`. Run it once: it installs for your Windows user (no
 admin needed), adds Start menu and desktop shortcuts, and can be removed from Windows
 Settings > Apps. Uninstalling keeps your saved login and favorites.
 
-`npm run dist:portable` builds `distMy IPTV.exe` instead, a single file that runs without
+`npm run dist:portable` builds `distJoudify.exe` instead, a single file that runs without
 installing. Both use the same saved login and favorites as `npm start`, and `app/config.js`
 is never packed into either.
 
@@ -65,7 +65,7 @@ list are a guide, not a lock.
 - The **Downloads** tab shows progress and free disk space. Enter (or click) plays a finished
   download, pauses or resumes an unfinished one; **Del** deletes it.
 - A downloaded movie or episode plays from the disk automatically wherever you open it.
-- Files go to `VideosMy IPTV` (change it in Settings > Download folder). One file downloads at
+- Files go to `VideosJoudify` (or `VideosMy IPTV` if that folder exists from before the rename) (change it in Settings > Download folder). One file downloads at
   a time; an interrupted download continues where it stopped, also after closing the app.
 - Settings > *Pause downloads while watching* (on by default): many providers allow only one
   connection, so downloads wait while you watch a stream and continue afterwards.

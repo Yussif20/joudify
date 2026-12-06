@@ -1,4 +1,7 @@
-# My IPTV
+# Joudify
+
+(Called "My IPTV" until December 2026. The app id, the data folder `%APPDATA%my-iptv-pc` and
+the `iptv.*` storage keys keep the old name on purpose, so an update keeps logins and settings.)
 
 A personal IPTV player (Xtream Codes and M3U) with two builds:
 
@@ -85,10 +88,10 @@ The tests open real windows. Moving the real mouse over them while they run can 
 mouse and lock groups (the app reacts to it, correctly); re-run that group if so.
 
     npm run media      generate the sample videos the tests need (git-ignored, needs ffmpeg)
-    npm run dist       build distMy IPTV Setup.exe (per-user NSIS installer, electron-builder)
-    npm run dist:portable   build distMy IPTV.exe (single file, no install)
+    npm run dist       build distJoudify Setup.exe (per-user NSIS installer, electron-builder)
+    npm run dist:portable   build distJoudify.exe (single file, no install)
 
-To test a packaged build: set `IPTV_EXE` to `distwin-unpackedMy IPTV.exe` and run `node test/run.js`.
+To test a packaged build: set `IPTV_EXE` to `distwin-unpackedJoudify.exe` and run `node test/run.js`.
 The app keeps its data in `%APPDATA%my-iptv-pc` for both `npm start` and the .exe.
 
 ## Porting to the TV (next step)

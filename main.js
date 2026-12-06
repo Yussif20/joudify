@@ -40,7 +40,7 @@ function createWindow() {
   const s = readState();
   win = new BrowserWindow({
     x: s.x, y: s.y, width: s.width, height: s.height, minWidth: 640, minHeight: 360,
-    backgroundColor: '#0f1216', title: 'My IPTV', autoHideMenuBar: true,
+    backgroundColor: '#0f1216', title: 'Joudify', autoHideMenuBar: true,
     icon: path.join(__dirname, 'app', 'icon.png'),
     webPreferences: {
       contextIsolation: true,

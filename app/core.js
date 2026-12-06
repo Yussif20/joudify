@@ -1,4 +1,4 @@
-/* My IPTV - shared helpers and state.
+/* Joudify - shared helpers and state.
    Plain ES5 on purpose so the same files also run on older webOS versions. */
 (function () {
   'use strict';

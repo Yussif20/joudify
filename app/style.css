@@ -277,3 +277,4 @@ body.noleft #left { display: none; }
 .hrow { font-size: 2.1vh; line-height: 3.1vh; color: #c9d1d9; }
 .hrow b { display: inline-block; min-width: 20vw; padding-right: 1vw; box-sizing: border-box; color: #fff; font-weight: normal; }
 .hnote { color: #7d8794; font-size: 2vh; margin-top: 2vh; }
+#loginLogo { height: 1.5em; width: 1.5em; vertical-align: -0.4em; margin-right: .5em; }

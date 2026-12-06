@@ -1,7 +1,7 @@
 {
   "name": "my-iptv-pc",
   "version": "1.0.0",
-  "description": "My IPTV - PC version",
+  "description": "Joudify - PC version",
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -21,7 +21,7 @@
   },
   "build": {
     "appId": "com.yusif.myiptv.pc",
-    "productName": "My IPTV",
+    "productName": "Joudify",
     "directories": {
       "output": "dist"
     },
@@ -39,15 +39,15 @@
       "icon": "build/icon.png"
     },
     "portable": {
-      "artifactName": "My IPTV.exe"
+      "artifactName": "Joudify.exe"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "My IPTV",
-      "artifactName": "My IPTV Setup.exe",
+      "shortcutName": "Joudify",
+      "artifactName": "Joudify Setup.exe",
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": true
     },
