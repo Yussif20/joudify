@@ -290,6 +290,32 @@ tests.mouse = async () => {
   await t.close();
 };
 
+tests.tracks = async () => {
+  mock.state.mode = 'multi';
+  const t = await launch(); await login(t);
+  await t.keys('ArrowDown', 'ArrowRight', 'Enter'); check('multi-track stream plays', await t.playing());
+  await t.keys('a'); await t.pg.waitForSelector('#pmenu:not(.hidden)');
+  const m = await t.text('#pmenu');
+  check('audio menu lists both tracks', m.includes('English') && m.includes('Arabic'));
+  await t.shot('audio-menu');
+  await t.keys('ArrowDown', 'Enter'); await sleep(800);
+  check('menu closes after choosing', !(await t.pg.isVisible('#pmenu')));
+  await t.keys('a'); await t.pg.waitForSelector('#pmenu:not(.hidden)');
+  check('second audio track is now the active one', (await t.text('#pmenu .row.sel')).includes('Arabic') && (await t.text('#pmenu .row.sel')).includes('\u2713'));
+  await t.keys('Escape'); check('Esc closes the menu, not the player', await t.pg.isVisible('#player') && !(await t.pg.isVisible('#pmenu')));
+  const before = await t.ev(() => document.getElementById('video').currentTime); await sleep(1500);
+  check('still playing after the audio switch', await t.ev(() => document.getElementById('video').currentTime) > before);
+  await t.keys('s'); await t.pg.waitForSelector('#pmenu:not(.hidden)');
+  check('subtitle menu has Off and the track', (await t.text('#pmenu')).includes('Off') && (await t.text('#pmenu')).includes('English'));
+  await t.keys('ArrowDown', 'Enter');
+  const showing = () => t.ev(() => { const l = document.getElementById('video').textTracks; let n = 0; for (let i = 0; i < l.length; i++) if (l[i].mode === 'showing') n++; return n; });
+  check('subtitles turn on', await t.pg.waitForFunction(() => { const l = document.getElementById('video').textTracks; for (let i = 0; i < l.length; i++) if (l[i].mode === 'showing') return true; return false; }, null, { timeout: 8000 }).then(() => true, () => false));
+  await t.pg.mouse.move(300, 300); await t.pg.mouse.move(310, 310); await sleep(350);
+  await t.pg.click('[data-a=subs]'); await t.pg.waitForSelector('#pmenu:not(.hidden)'); await t.pg.click('#pmenu .row >> nth=0'); await sleep(500);
+  check('subtitles turn off from the mouse menu', await showing() === 0);
+  await t.close();
+};
+
 tests.window = async () => {
   const t = await launch(); await login(t);
   await t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 600));

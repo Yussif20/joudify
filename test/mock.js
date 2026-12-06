@@ -67,10 +67,10 @@ function handle(req, res) {
     return res.end(JSON.stringify(out));
   }
   if (p === '/list.m3u') { res.setHeader('Content-Type', 'audio/x-mpegurl'); return res.end(m3u('http://' + req.headers.host)); }
-  m = /^\/live\/user\/p%40ss%2F1\/(\d+\.m3u8|index\d+\.ts)$/.exec(p);
-  if (m && state.mode === 'hls') {
-    f = path.join(__dirname, 'hls', /m3u8$/.test(m[1]) ? 'index.m3u8' : m[1]);
-    res.setHeader('Content-Type', /m3u8$/.test(f) ? 'application/vnd.apple.mpegurl' : 'video/mp2t');
+  m = /^\/live\/user\/p%40ss%2F1\/([\w.]+\.(?:m3u8|ts|vtt))$/.exec(p);
+  if (m && (state.mode === 'hls' || state.mode === 'multi') && (/^\d+\.m3u8$/.test(m[1]) || fs.existsSync(path.join(__dirname, 'hls', m[1])))) {
+    f = path.join(__dirname, 'hls', /^\d+\.m3u8$/.test(m[1]) ? (state.mode === 'multi' ? 'master.m3u8' : 'index.m3u8') : m[1]);
+    res.setHeader('Content-Type', /m3u8$/.test(f) ? 'application/vnd.apple.mpegurl' : /vtt$/.test(f) ? 'text/vtt' : 'video/mp2t');
     return fs.createReadStream(f).pipe(res);
   }
   m = /^\/(live|movie|series)\/(user|user2)\/[^/]+\/(\d+)\.(\w+)$/.exec(p);
