@@ -2,7 +2,9 @@
    providers rarely send them, so the app must work without. */
 var http = require('http'), fs = require('fs'), path = require('path'), url = require('url');
 
-var state = { mode: 'hls', delay: 0, down: false, hits: {}, slow: 0, ranges: [] };
+var state = { mode: 'hls', delay: 0, down: false, hits: {}, slow: 0, ranges: [], posters: false };
+/* a 1x1 PNG, served as every poster when state.posters is on */
+var PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 function b64(s) { return Buffer.from(s, 'utf8').toString('base64'); }
 
 function lists(user) {
@@ -42,7 +44,7 @@ function handle(req, res) {
     else if (a === 'get_live_categories') out = L.liveCats;
     else if (a === 'get_live_streams') out = L.live;
     else if (a === 'get_vod_categories') out = L.vodCats;
-    else if (a === 'get_vod_streams') out = L.vod;
+    else if (a === 'get_vod_streams') out = state.posters ? L.vod.map(function (v) { v.stream_icon = 'http://' + req.headers.host + '/img/' + v.stream_id + '.png'; return v; }) : L.vod;
     else if (a === 'get_series_categories') out = L.serCats;
     else if (a === 'get_series') out = L.series;
     else if (a === 'get_series_info') out = {
@@ -66,6 +68,7 @@ function handle(req, res) {
     if (state.delay && a) return setTimeout(function () { res.end(JSON.stringify(out)); }, state.delay);
     return res.end(JSON.stringify(out));
   }
+  if (/^\/img\//.test(p)) { state.hits.img = (state.hits.img || 0) + 1; res.setHeader('Content-Type', 'image/png'); res.setHeader('Cache-Control', 'max-age=3600'); return res.end(PNG); }
   if (p === '/list.m3u') { res.setHeader('Content-Type', 'audio/x-mpegurl'); return res.end(m3u('http://' + req.headers.host)); }
   m = /^\/live\/user\/p%40ss%2F1\/([\w.]+\.(?:m3u8|ts|vtt))$/.exec(p);
   if (m && (state.mode === 'hls' || state.mode === 'multi') && (/^\d+\.m3u8$/.test(m[1]) || fs.existsSync(path.join(__dirname, 'hls', m[1])))) {

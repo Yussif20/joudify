@@ -201,7 +201,8 @@
   function cell(it, i, mixed) {
     var img = A.imgUrl(it.i);
     return '<div class="cell" data-i="' + i + '"><div class="ph' + (it.t === 'live' ? ' logo' : '') + '">' +
-      (img ? '<img src="' + esc(img) + '">' : '<span class="phname" dir="auto">' + esc(it.n) + '</span>') +
+      (img && it.t === 'live' ? '' : '<span class="phname" dir="auto">' + esc(it.n) + '</span>') +      /* shows until the poster has arrived */
+      (img ? '<img decoding="async" src="' + esc(img) + '">' : '') +
       (it.r ? '<span class="rate">&#9733; ' + esc(it.r) + '</span>' : '') +
       (A.isKid() ? '' : '<span class="favb' + (A.isFav(it) ? ' on cstar' : '') + '" data-fav="1" title="Favorite">&#9733;</span>' + (A.canMarkKids() ? '<span class="kidb' + (A.kidMarked(it) ? ' on' : '') + '" data-kid="1" title="Kid profile">&#9786;</span>' : '') + '') +
       (mixed ? '<span class="ctype">' + TYPE_LABEL[it.t] + '</span>' : '') +
@@ -305,6 +306,28 @@
     }, 300);
   }
 
+  /* Posters and logos. The loaded pictures of the newest 120 addresses are held in memory, so a
+     redraw (every scroll step rebuilds the window) does not start their download again, and the
+     rows just outside the window are fetched while the user is still looking at this one. */
+  var held = {}, heldList = [], aheadTimer = null;
+  function hold(u) {
+    var im;
+    if (!u || held[u] || u.charAt(0) === 'd') return;
+    im = new Image(); im.src = u; held[u] = im; heldList.push(u);
+    if (heldList.length > 120) delete held[heldList.shift()];
+  }
+  function loadAhead(list, top, end, per) {
+    clearTimeout(aheadTimer);
+    aheadTimer = setTimeout(function () {
+      var i, a = Math.max(0, top - per), b = Math.min(list.length, end + 3 * per);
+      if (ui.screen !== 'main') return;
+      for (i = top; i < end; i++) hold(A.imgUrl(list[i].i));
+      for (i = end; i < b; i++) hold(A.imgUrl(list[i].i));
+      for (i = a; i < top; i++) hold(A.imgUrl(list[i].i));
+    }, 120);
+  }
+  V.heldCount = function () { return heldList.length; };
+
   function renderItems(id, list, vs, mixed) {
     var box = $('items'), grid = gridOn(id), rows = rowsFor(id), top, end, h = '', i, sig, foc = ui.zone === 'items', kids;
     if (subKind() === 'detail') { box.className = ''; box._list = null; setHtml(box, detailHtml(ui.sub)); return; }
@@ -316,6 +339,7 @@
       for (i = top; i < end; i++) h += grid ? cell(list[i], i, mixed) : itemRow(list[i], i, mixed, id === 'live' && !ui.sub);
       box.className = grid ? (kidTab(id) ? 'grid kidgrid' : 'grid') : '';
       box.innerHTML = h; box._h = null; box._list = list; box._sig = sig;
+      loadAhead(list, top, end, grid ? cols(id) : rows);
     }
     /* selection only toggles classes, so logos are not reloaded on every key */
     kids = box.children;

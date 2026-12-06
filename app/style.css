@@ -204,6 +204,7 @@ body.noleft #left { display: none; }
   display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05);
 }
 .cell .ph img { width: 100%; height: 100%; object-fit: cover; }
+.cell .ph:not(.logo) img { position: absolute; left: 0; top: 0; }   /* covers the title underneath once loaded */
 .cell .ph.logo img { object-fit: contain; width: 80%; height: 80%; }
 .phname { padding: 0 .6vw; text-align: center; color: #a79bc4; font-size: 2vh; max-height: 12vh; overflow: hidden; }
 .cell .ct { height: 3.4vh; line-height: 3.4vh; font-size: 2vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; color: #cfc5e6; }

@@ -648,6 +648,22 @@ tests.buffer = async () => {
   await t.close();
 };
 
+tests.posters = async () => {
+  mock.state.posters = true;
+  const t = await launch(); await login(t);
+  await t.keys('ArrowRight'); await t.pg.waitForSelector('#items .cell img');
+  await sleep(900);
+  check('posters of the window are shown', await t.ev(() => [].filter.call(document.querySelectorAll('#items .cell img'), (i) => i.complete && i.naturalWidth).length) === 21);
+  check('the next rows are fetched ahead', await t.ev(() => window.IPTV.V.heldCount()) === 30 && mock.state.hits.img >= 30);
+  const before = mock.state.hits.img;
+  await t.keys('ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'); await sleep(600);
+  check('scrolling does not download posters again', mock.state.hits.img === before);
+  check('scrolled posters are there at once', await t.ev(() => [].every.call(document.querySelectorAll('#items .cell img'), (i) => i.complete && i.naturalWidth)));
+  check('no console errors', t.errors.length === 0);
+  await t.close();
+  mock.state.posters = false;
+};
+
 tests.tv = async () => {
   if (process.env.IPTV_EXE) { console.log('  (skipped for a packaged PC build)'); return; }
   // build the TV app into a scratch folder and run it in the same shell, driven by remote key codes
@@ -770,7 +786,7 @@ tests.migrate = async () => {
   for (const name of Object.keys(tests)) {
     if (want.length && want.indexOf(name) < 0) continue;
     current = name; console.log(name);
-    mock.state.mode = 'hls'; mock.state.delay = 0; mock.state.down = false; mock.state.hits = {};
+    mock.state.mode = 'hls'; mock.state.delay = 0; mock.state.down = false; mock.state.hits = {}; mock.state.posters = false;
     try { await tests[name](); } catch (e) { console.log('  ERROR ' + e.message.split('\n')[0]); failed.push(name + ': ' + e.message.split('\n')[0]); }
   }
   srv.close();
