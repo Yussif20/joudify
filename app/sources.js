@@ -288,7 +288,7 @@
     A.api(A.account, 'get_series_info', '&series_id=' + encodeURIComponent(it.id), function (err, d) {
       if (gen !== A.gen) return;
       if (err) return cb(err);
-      var eps = d && d.episodes, seasons = [], k, i, j, list, e, out = [];
+      var eps = d && d.episodes, seasons = [], k, i, j, list, e, out = [], parent = A.itemCopy(it);
       if (eps) for (k in eps) if (eps.hasOwnProperty(k)) seasons.push(k);
       seasons.sort(function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
       for (i = 0; i < seasons.length; i++) {
@@ -297,7 +297,7 @@
           e = list[j];
           if (!e || e.id == null) continue;
           out.push({
-            t: 'episode', id: e.id, x: e.container_extension || 'mp4', i: '', c: '', se: seasons[i], st: it.n,
+            t: 'episode', id: e.id, x: e.container_extension || 'mp4', i: '', c: '', se: seasons[i], st: it.n, sr: parent,
             n: 'S' + seasons[i] + ' E' + (e.episode_num != null ? e.episode_num : (j + 1)) + (e.title ? '  ·  ' + e.title : '')
           });
         }

@@ -201,3 +201,7 @@ body.noleft #left { display: none; }
 #lockIcon.faded span { display: none; }
 #lockIcon.bump { border-color: #fff; }
 #toast { z-index: 60; }
+
+/* mixed poster grids (search, favorites) */
+.cell .ph.logo img { object-fit: contain; width: 80%; height: 80%; }
+.ctype { position: absolute; left: .5vh; bottom: .5vh; font-size: 1.7vh; color: #c9d1d9; background: rgba(0,0,0,.7); border-radius: .5vh; padding: .1vh .6vh; }

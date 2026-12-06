@@ -72,7 +72,24 @@ tests.search = async () => {
   const t = await launch(); await login(t);
   await t.keys('ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'Enter');
   await t.pg.keyboard.type('channel 1'); await sleep(900);
-  check('typing h/f in search does not trigger shortcuts', await t.pg.inputValue('#q') === 'channel 1' && await t.pg.locator('#items .row').count() > 0);
+  check('typing h/f in search does not trigger shortcuts', await t.pg.inputValue('#q') === 'channel 1' && await t.pg.locator('#items .cell').count() > 0);
+  await t.keys('Enter', 'f'); await sleep(150);
+  check('search results are posters and F adds a favorite', await t.pg.locator('#items .cell.sel .cstar').count() === 1 && await t.pg.inputValue('#q') === 'channel 1');
+  await t.keys('ArrowRight', 'ArrowDown'); check('2D navigation in search results', (await t.text('#items .cell.sel')).includes('Channel 19'));
+  await t.pg.click('#items .cell >> nth=3', { button: 'right' }); await sleep(150);
+  check('right-click adds a favorite without opening', await t.pg.locator('#items .cstar').count() === 2 && await t.pg.isVisible('#main'));
+  await t.shot('search');
+  await t.pg.fill('#q', 'test show'); await sleep(700); await t.pg.click('#items .cell >> nth=0'); await t.pg.waitForSelector('#strip.tall');
+  await t.pg.click('#items .row >> nth=0'); await t.playing(0.3); await t.keys('f'); await sleep(200);
+  check('F while watching an episode favorites the series', (await t.text('#toast')).includes('Series added') && await t.pg.locator('#osdTitle .star').count() === 1);
+  await t.keys('Escape'); await t.tab(0); await t.pg.click('#items .row >> nth=4'); await t.playing();
+  await t.pg.mouse.move(300, 300); await t.pg.mouse.move(310, 310); await sleep(350); await t.pg.click('[data-a=fav]'); await sleep(200);
+  check('Favorite button in the player', (await t.text('[data-a=fav]')).includes('In favorites'));
+  await t.keys('Escape'); await t.tab(3); await t.keys('ArrowDown'); await sleep(200);
+  const favs = await t.text('#items');
+  check('favorites list has all four, shown as posters', ['Channel 1', 'Test Show', 'Series', 'Live'].every((x) => favs.includes(x)) && await t.pg.locator('#items .cell').count() === 4);
+  await t.keys('ArrowDown', 'ArrowDown'); await sleep(150);
+  check('Live TV filter in favorites stays a list', await t.pg.locator('#items .row').count() === 3 && await t.pg.locator('#items .cell').count() === 0);
   await t.close();
 };
 

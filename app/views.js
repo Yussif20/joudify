@@ -15,7 +15,15 @@
   function viewState() { return ui.sub ? ui.sub : ui.st[curTab()]; }
   function viewItems() { return viewState().items; }
   function catState() { return ui.sub && ui.sub.cats ? ui.sub : ui.st[curTab()]; }
-  function gridOn(id) { return !ui.sub && A.settings.grid && (id === 'vod' || id === 'series'); }
+  /* posters for movies and series, and for search / favorites unless filtered to live TV */
+  function gridOn(id) {
+    var s, c;
+    if (ui.sub || !A.settings.grid) return false;
+    if (id === 'vod' || id === 'series') return true;
+    if (id !== 'search' && id !== 'fav') return false;
+    s = ui.st[id]; c = s.cats[s.catSel];
+    return !c || c.id !== 'live';
+  }
   function epgOn(id) { return !ui.sub && id === 'live' && A.isXtream(); }
   function rowsFor(id) {
     if (subKind() === 'episodes' && ui.sub.info) return 7;
@@ -167,15 +175,16 @@
       (img ? '<img src="' + esc(img) + '">' : '<span class="noimg"></span>') +
       '<span class="nm" dir="auto">' + esc(it.st && mixed ? it.st + '  ·  ' + it.n : it.n) + '</span>' +
       (mixed ? '<span class="badge">' + TYPE_LABEL[it.t] + '</span>' : '') +
-      (A.favIdx[A.itemKey(it)] ? '<span class="star">&#9733;</span>' : '') + '</div>';
+      (A.isFav(it) ? '<span class="star">&#9733;</span>' : '') + '</div>';
   }
-  function cell(it, i) {
+  function cell(it, i, mixed) {
     var img = A.imgUrl(it.i);
-    return '<div class="cell" data-i="' + i + '"><div class="ph">' +
+    return '<div class="cell" data-i="' + i + '"><div class="ph' + (it.t === 'live' ? ' logo' : '') + '">' +
       (img ? '<img src="' + esc(img) + '">' : '<span class="phname" dir="auto">' + esc(it.n) + '</span>') +
       (it.r ? '<span class="rate">&#9733; ' + esc(it.r) + '</span>' : '') +
-      (A.favIdx[A.itemKey(it)] ? '<span class="cstar">&#9733;</span>' : '') +
-      '</div><div class="ct" dir="auto">' + esc(it.n) + '</div></div>';
+      (A.isFav(it) ? '<span class="cstar">&#9733;</span>' : '') +
+      (mixed ? '<span class="ctype">' + TYPE_LABEL[it.t] + '</span>' : '') +
+      '</div><div class="ct" dir="auto">' + esc(it.st ? it.st + '  ·  ' + it.n : it.n) + '</div></div>';
   }
 
   function metaLine(info) {
@@ -226,8 +235,8 @@
     if (k === 'accounts') return ok + ' switch / select  ·  ' + bk;
     if (ui.zone === 'cats' && k === 'episodes') return ok + ' open season  ·  ' + bk;
     if (ui.zone === 'cats' && isLib(id)) return ok + ' open  ·  ' + b + ' hide / un-hide category  ·  ' + pg + ' page';
-    if (ui.zone === 'items' && id === 'live' && !k) return ok + ' watch  ·  ' + y + ' favorite  ·  <b>0-9</b> channel number  ·  ' + pg + ' page  ·  ' + bk;
-    if (ui.zone === 'items' && id !== 'settings') return ok + ' ' + (k ? 'play' : 'open') + '  ·  ' + y + ' favorite  ·  ' + pg + ' page  ·  ' + bk;
+    if (ui.zone === 'items' && id === 'live' && !k) return ok + ' watch  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite  ·  <b>0-9</b> channel number  ·  ' + pg + ' page  ·  ' + bk;
+    if (ui.zone === 'items' && id !== 'settings') return ok + ' ' + (k ? 'play' : 'open') + '  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite  ·  ' + pg + ' page  ·  ' + bk;
     if (ui.zone === 'input') return ok + ' type with the keyboard  ·  <b>Down</b> filters and results';
     if (ui.zone === 'tabs') return '<b>Left / Right</b> switch section  ·  <b>Down</b> enter  ·  ' + bk + ' twice to exit' + (P.label.lock ? '  ·  <b>' + P.label.lock + '</b> lock' : '') + (P.tabsHint || '');
     return ok + ' select  ·  ' + bk;
@@ -271,7 +280,7 @@
     end = Math.min(list.length, top + (grid ? COLS * GROWS : rows));
     sig = [A.ver, top, end, mixed ? 1 : 0, grid ? 1 : 0].join(',');
     if (box._list !== list || box._sig !== sig) {
-      for (i = top; i < end; i++) h += grid ? cell(list[i], i) : itemRow(list[i], i, mixed, id === 'live' && !ui.sub);
+      for (i = top; i < end; i++) h += grid ? cell(list[i], i, mixed) : itemRow(list[i], i, mixed, id === 'live' && !ui.sub);
       box.className = grid ? 'grid' : '';
       box.innerHTML = h; box._h = null; box._list = list; box._sig = sig;
     }

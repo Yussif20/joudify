@@ -100,6 +100,13 @@
   };
   A.saveUser = function (k) { if (A.userId) A.store.set('u.' + A.userId + '.' + k, A.user[k]); };
   A.dropUser = function (id) { for (var i = 0; i < USER_KEYS.length; i++) A.store.del('u.' + id + '.' + USER_KEYS[i]); };
+  /* what a favorite applies to: an episode stands for its series */
+  A.favTarget = function (it) {
+    if (!it || it.set || it.act) return null;
+    if (it.t === 'episode') return it.sr || null;
+    return it;
+  };
+  A.isFav = function (it) { var f = A.favTarget(it); return !!f && !!A.favIdx[A.itemKey(f)]; };
   A.itemCopy = function (it) {
     var o = { t: it.t, id: it.id, n: it.n, c: it.c, i: it.i, x: it.x };
     if (it.u) o.u = it.u;

@@ -29,6 +29,7 @@ is never packed into either.
 - Sources: Xtream Codes (server, username, password) or an M3U playlist by address or from a file.
 - Now / next programme for live channels (Xtream accounts).
 - Movies and series as a poster grid with a details page (switch to a plain list in Settings).
+  Search results and favorites use the same poster view.
 - Recently watched list (Favorites > Recently watched) and resume for movies and episodes.
 - Channel lists are saved on the PC, so the app opens instantly; they refresh in the
   background when older than 12 hours, or with Settings > Reload channel lists.
@@ -42,11 +43,12 @@ is never packed into either.
 | | Esc or Backspace | back (twice on the top bar to exit) |
 | | F11 | full screen (Esc leaves full screen first) |
 | | L | lock keyboard and mouse (unlock only by clicking the lock icon) |
-| Lists | F | favorite |
+| Lists | F (or right-click) | favorite |
 | | H (on a category) | hide / un-hide |
 | | PgUp / PgDn, Home / End | page, first / last |
 | | 0-9 (Live TV) | jump to a channel number |
-| Watching | Up / Down (live) | change channel |
+| Watching | F | favorite (for an episode: its series) |
+| | Up / Down (live) | change channel |
 | | 0-9 (live) | go to a channel number |
 | | Space or Enter (movies) | play / pause |
 | | Left / Right (movies) | 30 seconds back / forward |

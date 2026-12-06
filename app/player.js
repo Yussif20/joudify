@@ -112,6 +112,7 @@
     for (i = r.length - 1; i >= 0; i--) if (A.itemKey(r[i]) === k) r.splice(i, 1);
     c = A.itemCopy(it);
     if (it.st) c.st = it.st;
+    if (it.sr) c.sr = it.sr;
     r.unshift(c);
     if (r.length > 30) r.length = 30;
     A.saveUser('recent');
@@ -131,7 +132,7 @@
     for (i = 0; i < b.length; i++) h += '<span class="cb" data-a="' + b[i][0] + '">' + b[i][1] + '</span>';
     if (P.hasVolume) h += '<span id="vol"><span id="volFill"></span></span>';
     h += '<span class="grow"></span>';
-    b = [['audio', 'Audio'], ['subs', 'Subtitles'], ['aspect', 'Picture: ' + ASPECT_NAME[A.settings.aspect]]];
+    b = [['fav', '&#9733; ' + (A.isFav(it) ? 'In favorites' : 'Favorite')], ['audio', 'Audio'], ['subs', 'Subtitles'], ['aspect', 'Picture: ' + ASPECT_NAME[A.settings.aspect]]];
     if (P.hasExternal) b.push(['ext', P.externalName]);
     if (P.hasFullscreen) b.push(['full', 'Full screen']);
     b.push(['lock', LOCK_SVG + ' Lock']);
@@ -154,7 +155,7 @@
     lastOsd = Date.now();
     live = it.t === 'live';
     setHtml($('osdTitle'), (live && it.m ? '<span class="no">' + esc(it.m) + '</span>' : '') + esc(it.st ? it.st + '  ·  ' + it.n : it.n) +
-      (A.favIdx[A.itemKey(it)] ? ' <span class="star">&#9733;</span>' : ''));
+      (A.isFav(it) ? ' <span class="star">&#9733;</span>' : ''));
     if (live) {
       $('osdSub').textContent = (pl.idx + 1) + ' / ' + pl.list.length;
       e = A.epgNow(A.epgPeek(it));
@@ -441,6 +442,7 @@
     e.stopPropagation();
     if (a === 'back') { A.stopPlay(); return; }
     if (a === 'lock') { A.setLock(true); return; }
+    if (a === 'fav') { A.toggleFav(pl.item); showOsd(); return; }
     if (a === 'prev') zap(-1); else if (a === 'next') zap(1);
     else if (a === 'play') togglePause(); else if (a === 'mute') toggleMute();
     else if (a === 'audio') openMenu('audio'); else if (a === 'subs') openMenu('subs');

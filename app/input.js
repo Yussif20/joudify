@@ -26,15 +26,17 @@
 
   /* ---------- favorites / hidden ---------- */
   A.toggleFav = function (it) {
-    var f = A.user.favs, k, i;
-    if (!it || it.set || it.act || it.t === 'episode') return;
+    var f = A.user.favs, k, i, ep = it && it.t === 'episode';
+    if (ep && !it.sr) { A.toast('Open the series from the Series section to add it to favorites'); return; }
+    it = A.favTarget(it);
+    if (!it) return;
     k = A.itemKey(it);
     if (A.favIdx[k]) {
       for (i = f.length - 1; i >= 0; i--) if (A.itemKey(f[i]) === k) f.splice(i, 1);
-      A.toast('Removed from favorites');
+      A.toast(ep ? 'Series removed from favorites' : 'Removed from favorites');
     } else {
       f.push(A.itemCopy(it));
-      A.toast('Added to favorites');
+      A.toast(ep ? 'Series added to favorites' : 'Added to favorites');
     }
     A.saveUser('favs');
     A.rebuildFavIdx();
@@ -369,6 +371,17 @@
     same = vs.itemSel === i;
     ui.zone = 'items'; vs.itemSel = i;
     if (P.clickOpens || same) activateItem(); else V.render();
+  });
+  /* right-click: favorite without opening */
+  $('items').addEventListener('contextmenu', function (e) {
+    var i = rowIndex(e, 'data-i', $('items')), vs = V.viewState(), id = V.curTab(), list = V.viewItems();
+    e.preventDefault();
+    if (i < 0 || (ui.sub && ui.sub.kind !== 'episodes') || !list[i] || list[i].set) return;
+    ui.zone = 'items'; vs.itemSel = i;
+    A.toggleFav(list[i]);
+    if (id === 'fav' && !ui.sub) V.buildItems('fav');
+    if (!V.viewItems().length) ui.zone = 'cats';
+    V.render();
   });
   function wheel(zone) {
     var acc = 0;
