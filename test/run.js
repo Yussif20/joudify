@@ -16,7 +16,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function launch(dir) {
   dir = dir || fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-test-'));
-  const app = await _electron.launch({ args: [ROOT], env: Object.assign({}, process.env, { IPTV_TEST: '1', IPTV_USER_DATA: dir }) });
+  // IPTV_EXE=path\to\exe tests a packaged build instead of the source tree
+  const exe = process.env.IPTV_EXE;
+  const app = await _electron.launch({ executablePath: exe || undefined, args: exe ? [] : [ROOT], env: Object.assign({}, process.env, { IPTV_TEST: '1', IPTV_USER_DATA: dir }) });
   const pg = await app.firstWindow();
   pg.on('pageerror', (e) => { console.log('  PAGEERROR ' + e.message); failed.push(current + ': page error ' + e.message); });
   const errors = [];

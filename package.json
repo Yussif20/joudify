@@ -8,11 +8,33 @@
     "start": "electron .",
     "check": "node test/check-es5.js",
     "test": "node test/check-es5.js && node test/run.js",
-    "media": "node test/make-media.js"
+    "media": "node test/make-media.js",
+    "dist": "electron-builder --win portable"
   },
   "devDependencies": {
     "acorn": "^8.19.0",
     "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "playwright-core": "^1.65.2"
+  },
+  "build": {
+    "appId": "com.yusif.myiptv.pc",
+    "productName": "My IPTV",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app/**/*",
+      "!app/config.js"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "My IPTV.exe"
+    }
   }
 }

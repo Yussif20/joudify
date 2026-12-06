@@ -9,6 +9,14 @@ Double-click **Start My IPTV.bat** (the first run downloads Electron), or:
     npm install
     npm start
 
+## Build a single .exe
+
+    npm run dist
+
+This writes `distMy IPTV.exe`, a portable app (no install, about 106 MB) you can copy
+anywhere. It uses the same saved login and favorites as `npm start`. `app/config.js` is
+never packed into it.
+
 ## What it does
 
 - Live TV, Movies, Series, Favorites, Search, Settings.
@@ -51,4 +59,5 @@ click the bar to seek, wheel for volume, double-click for full screen.
     npm test                 # ES5 syntax check + end-to-end tests in the real app
     node test/run.js grid    # one test group
 
-The tests start a mock server (`test/mock.js`) and need sample videos, see CLAUDE.md.
+The tests start a mock server (`test/mock.js`) and need sample videos: run `npm run media`
+once (needs ffmpeg).

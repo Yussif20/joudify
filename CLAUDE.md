@@ -60,11 +60,11 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
     npm test           ES5 check + end-to-end tests (real Electron against test/mock.js)
     node test/run.js grid m3u     run some test groups; screenshots land in test/out/
 
-Sample media for the tests (git-ignored), from `test/`:
+    npm run media      generate the sample videos the tests need (git-ignored, needs ffmpeg)
+    npm run dist       build distMy IPTV.exe (portable, electron-builder)
 
-    ffmpeg -f lavfi -i testsrc=size=320x180:rate=10 -t 200 -an -c:v libvpx -b:v 40k sample.webm
-    ffmpeg -f lavfi -i testsrc=size=320x180:rate=10 -t 30 -an -c:v libx264 -profile:v baseline -pix_fmt yuv420p -g 20 -hls_time 2 -hls_list_size 0 -f hls hls/index.m3u8
-    cat hls/index*.ts > sample.ts
+To test a packaged build: set `IPTV_EXE` to `distwin-unpackedMy IPTV.exe` and run `node test/run.js`.
+The app keeps its data in `%APPDATA%my-iptv-pc` for both `npm start` and the .exe.
 
 ## Porting to the TV (next step)
 
@@ -82,4 +82,4 @@ Sample media for the tests (git-ignored), from `test/`:
 - Verified against the mock server only; needs a pass with a real subscription.
 - No EPG for M3U playlists (would need XMLTV). No Stalker portals.
 - Formats Chromium cannot decode (HEVC, AC3) still need "open in VLC".
-- No installer yet (electron-builder is not set up).
+- The .exe is unsigned, so Windows SmartScreen may warn on first run on another PC.

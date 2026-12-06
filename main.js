@@ -5,6 +5,8 @@ const path = require('path');
 
 // Test hooks: a throw-away profile, and skip app/config.js auto-login.
 if (process.env.IPTV_USER_DATA) app.setPath('userData', process.env.IPTV_USER_DATA);
+// Same data folder for `npm start` and the packaged .exe, so the login and favorites carry over.
+else app.setPath('userData', path.join(app.getPath('appData'), 'my-iptv-pc'));
 const TEST = !!process.env.IPTV_TEST;
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
