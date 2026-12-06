@@ -135,8 +135,9 @@ body.noleft #left { display: none; }
 .cell.sel { background: #232b35; }
 .cell.sel.foc { background: #2f81f7; }
 .cell.sel.foc .ct { color: #fff; }
-.rate, .cstar { position: absolute; top: .5vh; font-size: 1.8vh; background: rgba(0,0,0,.7); border-radius: .5vh; padding: .1vh .6vh; }
-.rate { left: .5vh; color: #ffd33d; } .cstar { right: .5vh; color: #ffd33d; }
+.rate, .cell .favb { position: absolute; top: .5vh; font-size: 1.8vh; background: rgba(0,0,0,.7); border-radius: .5vh; padding: .1vh .6vh; }
+.rate { left: .5vh; color: #ffd33d; }
+.cell .favb { right: .5vh; font-size: 2.6vh; padding: .2vh .8vh; }
 
 /* ---------- details ---------- */
 .detail { display: flex; height: 72vh; padding: 1vh 1.2vw; box-sizing: border-box; }
@@ -205,3 +206,14 @@ body.noleft #left { display: none; }
 /* mixed poster grids (search, favorites) */
 .cell .ph.logo img { object-fit: contain; width: 80%; height: 80%; }
 .ctype { position: absolute; left: .5vh; bottom: .5vh; font-size: 1.7vh; color: #c9d1d9; background: rgba(0,0,0,.7); border-radius: .5vh; padding: .1vh .6vh; }
+
+/* favorite star on every row and poster: lit when it is a favorite, shown faintly on hover otherwise */
+.favb { color: #c9d1d9; opacity: 0; cursor: pointer; }
+.row .favb { margin-left: 1vw; padding: 1vh .8vw; font-size: 2.8vh; }
+.favb.on { color: #ffd33d; opacity: 1; }
+.row:hover .favb, .cell:hover .favb { opacity: .75; }
+.row:hover .favb.on, .cell:hover .favb.on { opacity: 1; }
+.favb:hover { color: #ffd33d; }
+.sfav { display: inline-block; margin-right: 1.5vw; padding: 0 1vw; border-radius: .8vh; background: #232b35; color: #c9d1d9; cursor: pointer; }
+.sfav.on { color: #ffd33d; }
+.sfav:hover { background: #2f81f7; color: #fff; }

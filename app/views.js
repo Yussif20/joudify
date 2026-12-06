@@ -175,14 +175,14 @@
       (img ? '<img src="' + esc(img) + '">' : '<span class="noimg"></span>') +
       '<span class="nm" dir="auto">' + esc(it.st && mixed ? it.st + '  ·  ' + it.n : it.n) + '</span>' +
       (mixed ? '<span class="badge">' + TYPE_LABEL[it.t] + '</span>' : '') +
-      (A.isFav(it) ? '<span class="star">&#9733;</span>' : '') + '</div>';
+      (it.t === 'episode' ? '' : '<span class="favb' + (A.isFav(it) ? ' on star' : '') + '" data-fav="1" title="Favorite">&#9733;</span>') + '</div>';
   }
   function cell(it, i, mixed) {
     var img = A.imgUrl(it.i);
     return '<div class="cell" data-i="' + i + '"><div class="ph' + (it.t === 'live' ? ' logo' : '') + '">' +
       (img ? '<img src="' + esc(img) + '">' : '<span class="phname" dir="auto">' + esc(it.n) + '</span>') +
       (it.r ? '<span class="rate">&#9733; ' + esc(it.r) + '</span>' : '') +
-      (A.isFav(it) ? '<span class="cstar">&#9733;</span>' : '') +
+      '<span class="favb' + (A.isFav(it) ? ' on cstar' : '') + '" data-fav="1" title="Favorite">&#9733;</span>' +
       (mixed ? '<span class="ctype">' + TYPE_LABEL[it.t] + '</span>' : '') +
       '</div><div class="ct" dir="auto">' + esc(it.st ? it.st + '  ·  ' + it.n : it.n) + '</div></div>';
   }
@@ -254,7 +254,8 @@
     var el = $('strip'), sub = ui.sub, it, cached;
     if (sub && sub.kind === 'episodes' && sub.info) {
       show(el, true); el.className = 'tall'; stripFor = null;
-      setHtml(el, '<div class="smeta">' + metaLine(sub.info) + '</div><div class="splot" dir="auto">' + esc(sub.info.plot || '') + '</div>');
+      setHtml(el, '<div class="smeta"><span class="sfav' + (A.isFav(sub.item) ? ' on' : '') + '" data-fav="1">&#9733; ' +
+        (A.isFav(sub.item) ? 'In favorites' : 'Add series to favorites') + '</span>' + metaLine(sub.info) + '</div><div class="splot" dir="auto">' + esc(sub.info.plot || '') + '</div>');
       return;
     }
     if (!epgOn(id)) { show(el, false); stripFor = null; clearTimeout(epgTimer); return; }

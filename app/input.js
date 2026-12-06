@@ -25,9 +25,27 @@
   A.switchTab = switchTab;
 
   /* ---------- favorites / hidden ---------- */
+  function findSeries(ep, cb) {
+    var gen = A.gen;
+    if (!ep.st) return cb(null);
+    A.loadType('series', function () {
+      var d = A.data.series, i;
+      if (gen !== A.gen) return;
+      for (i = 0; i < (d ? d.items.length : 0); i++) if (d.items[i].n === ep.st) { ep.sr = A.itemCopy(d.items[i]); return cb(ep.sr); }
+      cb(null);
+    });
+  }
   A.toggleFav = function (it) {
     var f = A.user.favs, k, i, ep = it && it.t === 'episode';
-    if (ep && !it.sr) { A.toast('Open the series from the Series section to add it to favorites'); return; }
+    if (ep && !it.sr) {
+      /* an episode saved by an older version: find its series by name */
+      findSeries(it, function (sr) {
+        if (!sr) { A.toast('Could not find this series in the list'); return; }
+        A.toggleFav(it);
+        if (A.player.active) A.showOsd(); else V.render();
+      });
+      return;
+    }
     it = A.favTarget(it);
     if (!it) return;
     k = A.itemKey(it);
@@ -366,22 +384,29 @@
     if (cs.catSel !== i) { cs.catSel = i; catChanged(id, cs); }
     V.render();
   });
-  $('items').addEventListener('click', function (e) {
-    var i = rowIndex(e, 'data-i', $('items')), vs = V.viewState(), same; if (i < 0) return;
-    same = vs.itemSel === i;
-    ui.zone = 'items'; vs.itemSel = i;
-    if (P.clickOpens || same) activateItem(); else V.render();
-  });
-  /* right-click: favorite without opening */
-  $('items').addEventListener('contextmenu', function (e) {
-    var i = rowIndex(e, 'data-i', $('items')), vs = V.viewState(), id = V.curTab(), list = V.viewItems();
-    e.preventDefault();
+  function favAt(i) {
+    var vs = V.viewState(), id = V.curTab(), list = V.viewItems();
     if (i < 0 || (ui.sub && ui.sub.kind !== 'episodes') || !list[i] || list[i].set) return;
     ui.zone = 'items'; vs.itemSel = i;
     A.toggleFav(list[i]);
     if (id === 'fav' && !ui.sub) V.buildItems('fav');
     if (!V.viewItems().length) ui.zone = 'cats';
     V.render();
+  }
+  $('strip').addEventListener('click', function (e) {
+    if (e.target.getAttribute('data-fav') && ui.sub && ui.sub.kind === 'episodes') { A.toggleFav(ui.sub.item); V.render(); }
+  });
+  $('items').addEventListener('click', function (e) {
+    var i = rowIndex(e, 'data-i', $('items')), vs = V.viewState(), same; if (i < 0) return;
+    if (e.target.getAttribute && e.target.getAttribute('data-fav')) { favAt(i); return; }   /* the star on a row or poster */
+    same = vs.itemSel === i;
+    ui.zone = 'items'; vs.itemSel = i;
+    if (P.clickOpens || same) activateItem(); else V.render();
+  });
+  /* right-click: favorite without opening */
+  $('items').addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    favAt(rowIndex(e, 'data-i', $('items')));
   });
   function wheel(zone) {
     var acc = 0;

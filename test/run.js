@@ -78,7 +78,10 @@ tests.search = async () => {
   await t.keys('ArrowRight', 'ArrowDown'); check('2D navigation in search results', (await t.text('#items .cell.sel')).includes('Channel 19'));
   await t.pg.click('#items .cell >> nth=3', { button: 'right' }); await sleep(150);
   check('right-click adds a favorite without opening', await t.pg.locator('#items .cstar').count() === 2 && await t.pg.isVisible('#main'));
-  await t.shot('search');
+  await t.pg.hover('#items .cell >> nth=5'); await t.shot('search');
+  await t.pg.click('#items .cell >> nth=5 >> .favb'); await sleep(150);
+  check('star on a poster adds a favorite without opening', await t.pg.locator('#items .cstar').count() === 3 && await t.pg.isVisible('#main'));
+  await t.pg.click('#items .cell >> nth=5 >> .favb'); await sleep(150);
   await t.pg.fill('#q', 'test show'); await sleep(700); await t.pg.click('#items .cell >> nth=0'); await t.pg.waitForSelector('#strip.tall');
   await t.pg.click('#items .row >> nth=0'); await t.playing(0.3); await t.keys('f'); await sleep(200);
   check('F while watching an episode favorites the series', (await t.text('#toast')).includes('Series added') && await t.pg.locator('#osdTitle .star').count() === 1);
@@ -254,7 +257,16 @@ tests.series = async () => {
   await t.keys('ArrowLeft', 'ArrowDown', 'ArrowDown'); check('season filter', await t.pg.locator('#items .row').count() === 1);
   await t.keys('ArrowUp', 'ArrowRight', 'Enter'); check('episode plays', await t.playing(0.3));
   check('episode title shows the series', (await t.text('#osdTitle')).includes('Test Show'));
-  await t.keys('Escape', 'Escape'); await t.pg.waitForSelector('#items .cell');
+  await t.keys('Escape'); await t.pg.waitForSelector('#strip.tall');
+  await t.pg.click('#strip .sfav'); await sleep(150);
+  check('series page has a favorite button', (await t.text('#strip .sfav')).includes('In favorites'));
+  await t.pg.click('#strip .sfav'); await sleep(150);
+  check('and it removes again', (await t.text('#strip .sfav')).includes('Add series'));
+  await t.shot('series-fav');
+  await t.ev(() => { const r = window.IPTV.user.recent; for (let i = 0; i < r.length; i++) delete r[i].sr; });   // as saved by the previous version
+  await t.tab(3); await t.keys('ArrowDown', 'ArrowDown', 'ArrowRight', 'Enter'); await t.playing(0.3); await t.keys('f'); await sleep(600);
+  check('F on an old recently-watched episode still favorites the series', (await t.text('#toast')).includes('Series added') && await t.pg.locator('#osdTitle .star').count() === 1);
+  await t.keys('Escape'); await t.tab(2); await t.pg.waitForSelector('#items .cell');
   check('back returns to the series grid', true);
   await t.close();
 };
