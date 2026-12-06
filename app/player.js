@@ -5,12 +5,66 @@
   var video = $('video');
   var pl = A.player = {
     active: false, list: null, idx: 0, item: null, fmt: 'm3u8', triedAlt: false, played: false,
-    failed: false, retry: 0, gen: 0, eng: null, menu: null, noResume: null
+    failed: false, retry: 0, gen: 0, eng: null, menu: null, noResume: null, stalls: 0
   };
   var osdTimer = null, posTimer = null, stableTimer = null, stallTimer = null, retryTimer = null, lastOsd = 0, lastSave = 0;
   var ASPECTS = ['fit', 'fill', 'stretch'], ASPECT_NAME = { fit: 'Fit', fill: 'Fill', stretch: 'Stretch' };
 
   var LOCK_SVG = $('lockBtn').innerHTML.replace(/\s*Lock\s*$/, '');
+
+  /* ---------- buffer cushion ----------
+     After a stall a browser resumes as soon as it has a fraction of a second, so a weak
+     connection stutters again and again. Instead the picture is held until a few seconds are
+     buffered; each further stall on the same stream asks for a little more (4, 6, 8, 10 s). */
+  var hold = { on: false, goal: 0, since: 0, timer: null, last: 0, lastAt: 0 };
+  function ahead() {
+    var b = video.buffered, t = video.currentTime, i;
+    try { for (i = 0; i < b.length; i++) if (b.start(i) <= t + 0.5 && b.end(i) > t) return b.end(i) - t; } catch (e) {}
+    return 0;
+  }
+  function endHold() {
+    if (!hold.on) return;
+    hold.on = false; clearInterval(hold.timer);
+    try { video.playbackRate = 1; } catch (e) {}
+  }
+  function startHold() {
+    if (!P.canHold || hold.on || !pl.played || pl.failed || pl.livePaused || video.paused || video.seeking) return;
+    pl.stalls++;
+    hold.goal = Math.min(10, 2 + 2 * pl.stalls);
+    hold.on = true; hold.since = Date.now(); hold.last = ahead(); hold.lastAt = hold.since;
+    try { video.playbackRate = 0; } catch (e) { hold.on = false; return; }
+    clearInterval(hold.timer);
+    hold.timer = setInterval(function () {
+      var a = ahead(), now = Date.now(), d = video.duration;
+      if (!pl.active || video.paused) { endHold(); return; }
+      if (a > hold.last + 0.05) { hold.last = a; hold.lastAt = now; }
+      /* enough buffered, the end of the video is buffered, or nothing has arrived for a while (let the stall watchdog decide) */
+      if (a >= hold.goal || (isFinite(d) && d - video.currentTime - a < 0.5) || now - hold.lastAt > 8000 || now - hold.since > 45000) {
+        endHold();
+        if (a > 0.3) { clearTimeout(stallTimer); pmsg(''); }
+        return;
+      }
+      pmsg('Buffering... ' + Math.min(99, Math.floor(a * 100 / hold.goal)) + '%');
+    }, 250);
+  }
+
+  /* ---------- stream info (key I) ---------- */
+  var infoTimer = null;
+  function kbps(b) { return b >= 1e6 ? (b / 1e6).toFixed(1) + ' Mbit/s' : Math.round(b / 1000) + ' kbit/s'; }
+  function drawInfo() {
+    var s = pl.eng && pl.eng.stats ? pl.eng.stats() : { name: 'Direct', bps: 0 }, q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null, a = ahead();
+    A.setHtml($('pinfo'),
+      '<b>Picture</b>  ' + (video.videoWidth ? video.videoWidth + ' x ' + video.videoHeight : '-') + '\n' +
+      '<b>Player</b>   ' + A.esc(s.name) + '\n' +
+      '<b>Buffer</b>   ' + a.toFixed(1) + ' s ahead' + (hold.on ? '  (refilling to ' + hold.goal + ' s)' : '') + '\n' +
+      (s.bps ? '<b>Speed</b>    ' + kbps(s.bps) + '\n' : '') +
+      '<b>Stalls</b>   ' + pl.stalls + (q ? '     <b>Dropped frames</b>  ' + q.droppedVideoFrames : ''));
+  }
+  function toggleInfo(on) {
+    clearInterval(infoTimer);
+    show($('pinfo'), on);
+    if (on) { drawInfo(); infoTimer = setInterval(drawInfo, 1000); }
+  }
 
   function pmsg(t) { $('pmsg').textContent = t || ''; }
   function killEngine() { if (pl.eng) { pl.eng.destroy(); pl.eng = null; } }
@@ -35,6 +89,7 @@
     if (A.dlHold) A.dlHold(url);
     pmsg('Loading...');
     pl.failed = false;
+    endHold();
     killEngine(); clearTimers();
     gen = ++pl.gen;
     try {
@@ -57,7 +112,7 @@
     if (!it) return;
     savePos();
     closeMenu();
-    pl.idx = idx; pl.item = it; pl.triedAlt = false; pl.played = false; pl.retry = 0; pl.livePaused = false;
+    pl.idx = idx; pl.item = it; pl.triedAlt = false; pl.played = false; pl.retry = 0; pl.livePaused = false; pl.stalls = 0;
     pl.noResume = opts && opts.fromStart ? it : null;
     pl.fmt = firstFmt(it);
     setOpen(it);
@@ -88,6 +143,7 @@
     setOpen(null);
     pl.active = false;
     if (A.dlHold) A.dlHold('');
+    endHold(); toggleInfo(false);
     clearInterval(posTimer); clearTimeout(osdTimer); clearTimers();
     closeMenu(); A.numCancel();
     killEngine();
@@ -380,6 +436,7 @@
     var gen = pl.gen;
     if (!pl.active) return;
     pmsg('Buffering...');
+    startHold();
     clearTimeout(stallTimer);
     if (pl.item && pl.item.t === 'live') {
       stallTimer = setTimeout(function () { if (pl.active && gen === pl.gen) { pl.played = true; playErr(); } }, 20000);
@@ -398,6 +455,7 @@
     if (pl.active && Date.now() - lastOsd > 900 && !$('osd').classList.contains('hidden')) updateOsd();
   });
   /* save at every moment the app may be about to go away */
+  video.addEventListener('seeking', endHold);
   video.addEventListener('pause', savePos);
   video.addEventListener('seeked', savePos);
   window.addEventListener('pagehide', savePos);
@@ -416,6 +474,7 @@
   /* live TV cannot really be paused: hold the picture, then rejoin the live stream */
   function toggleLivePause() {
     if (pl.livePaused) { pl.livePaused = false; retryNow(); return; }
+    endHold();
     if (pl.failed || !pl.played) return;
     pl.livePaused = true;
     try { video.pause(); } catch (e) {}
@@ -439,6 +498,7 @@
     if (k === K.GREEN) { openMenu('subs'); return true; }
     if (k === K.ASPECT || k === K.BLUE) { cycleAspect(); return true; }
     if (k === K.MUTE) { toggleMute(); return true; }
+    if (k === K.INFO) { toggleInfo($('pinfo').classList.contains('hidden')); return true; }
     if (k === K.VOLUP) { setVolume(A.settings.vol + 0.05); return true; }
     if (k === K.VOLDN) { setVolume(A.settings.vol - 0.05); return true; }
     if (live) {

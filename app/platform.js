@@ -10,7 +10,7 @@
   var KEYMAP = {
     8: 'BACK', 70: 'YELLOW', 72: 'BLUE', 32: 'PAUSE', 77: 'MUTE',
     187: 'VOLUP', 107: 'VOLUP', 189: 'VOLDN', 109: 'VOLDN',
-    65: 'RED', 83: 'GREEN', 82: 'ASPECT', 86: 'EXT', 76: 'LOCK', 75: 'KID', 80: 'PROF', 68: 'DL'
+    65: 'RED', 83: 'GREEN', 82: 'ASPECT', 86: 'EXT', 73: 'INFO', 76: 'LOCK', 75: 'KID', 80: 'PROF', 68: 'DL'
   };
 
   function names(list) {
@@ -23,7 +23,14 @@
   }
 
   function hlsEngine(video, url, played, onFatal) {
-    var H = window.Hls, h = new H(), dead = false, ready = false, mediaTries = 0, netTries = 0, timer = null;
+    /* Tuned for IPTV servers: a deeper buffer, patient retries, and no chasing of the live edge. */
+    var H = window.Hls, h = new H({
+      maxBufferLength: 60, maxMaxBufferLength: 120, backBufferLength: 30,
+      lowLatencyMode: false, liveSyncDurationCount: 3, maxLiveSyncPlaybackRate: 1,
+      startFragPrefetch: true, nudgeMaxRetry: 10, maxBufferHole: 0.5,
+      manifestLoadingMaxRetry: 4, levelLoadingMaxRetry: 6, fragLoadingMaxRetry: 8,
+      fragLoadingTimeOut: 30000, levelLoadingTimeOut: 15000
+    }), dead = false, ready = false, mediaTries = 0, netTries = 0, timer = null;
     h.on(H.Events.MANIFEST_PARSED, function () { ready = true; });
     h.on(H.Events.ERROR, function (ev, d) {
       if (dead || !d || !d.fatal) return;
@@ -46,13 +53,21 @@
       setAudio: function (i) { h.audioTrack = i; },
       subs: function () { return names(h.subtitleTracks); },
       subSel: function () { return h.subtitleTrack; },
-      setSub: function (i) { h.subtitleDisplay = i >= 0; h.subtitleTrack = i; }
+      setSub: function (i) { h.subtitleDisplay = i >= 0; h.subtitleTrack = i; },
+      stats: function () { return { name: 'HLS (hls.js)', bps: h.bandwidthEstimate || 0 }; }
     };
   }
 
   function tsEngine(video, url, onFatal) {
     var M = window.mpegts, dead = false;
-    var p = M.createPlayer({ type: 'mpegts', isLive: true, url: url });
+    /* A larger first read smooths the start; cleaning up old data keeps a channel that is left
+       on for hours from filling the memory (which shows up as stutter, then a stop). */
+    var p = M.createPlayer({ type: 'mpegts', isLive: true, url: url }, {
+      enableStashBuffer: true, stashInitialSize: 512 * 1024, lazyLoad: false, liveBufferLatencyChasing: false,
+      autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 90, autoCleanupMinBackwardDuration: 45
+    });
+    var speed = 0;
+    p.on(M.Events.STATISTICS_INFO, function (s) { if (s && s.speed) speed = s.speed * 8192; });
     p.on(M.Events.ERROR, function () { if (!dead) onFatal(); });
     p.attachMediaElement(video);
     p.load();
@@ -60,7 +75,8 @@
       destroy: function () {
         dead = true;
         try { p.pause(); p.unload(); p.detachMediaElement(); p.destroy(); } catch (e) {}
-      }
+      },
+      stats: function () { return { name: 'MPEG-TS (mpegts.js)', bps: speed }; }
     };
   }
 
@@ -73,13 +89,14 @@
     hasVolume: true,         /* the app has its own volume control */
     hasExternal: !!B,        /* can hand a stream to an external player */
     hasFullscreen: !!B,
+    canHold: true,           /* playbackRate 0 holds the picture while the buffer refills */
     hasDownloads: !!(B && B.dl),   /* offline copies of movies and episodes */
     dl: B && B.dl,
     dlUrl: function (id, ext) { return 'iptv-file://' + id + '/v.' + (ext || 'mp4'); },
     showPassword: false,
     canPickFile: !!window.FileReader,
     formats: ['m3u8', 'ts'], /* live engines this platform can try */
-    label: { fav: 'F', hide: 'H', page: 'PgUp / PgDn', back: 'Esc', ok: 'Enter', audio: 'A', subs: 'S', aspect: 'R', ext: 'V', lock: 'L', kid: 'K', dl: 'D' },
+    label: { fav: 'F', hide: 'H', page: 'PgUp / PgDn', back: 'Esc', ok: 'Enter', audio: 'A', subs: 'S', aspect: 'R', ext: 'V', info: 'I', lock: 'L', kid: 'K', dl: 'D' },
     favHelp: 'Press F on any channel, movie or series to add it.',
     tabsHint: '  ·  <b>F11</b> full screen  ·  <b>F1</b> all keys',
 
@@ -100,7 +117,7 @@
       ['Watching a movie or episode', [['Space or Enter', 'pause / continue'], ['Left / Right', '30 seconds back / forward'], ['Shift + Left / Right', '10 seconds'],
         ['Ctrl + Left / Right', '5 minutes'], ['0-9', 'jump to 0% ... 90%'], ['Home', 'start again from the beginning'], ['PgUp / PgDn', 'next / previous episode']]],
       ['Watching live TV', [['Up / Down', 'next / previous channel'], ['0-9', 'channel number'], ['Space', 'pause / back to live']]],
-      ['Watching, always', [['Up / Down (movies), + / -', 'volume'], ['M', 'mute'], ['A / S', 'audio track / subtitles'], ['R', 'picture: fit, fill, stretch'],
+      ['Watching, always', [['Up / Down (movies), + / -', 'volume'], ['M', 'mute'], ['A / S', 'audio track / subtitles'], ['R', 'picture: fit, fill, stretch'], ['I', 'stream info (buffer, speed, stalls)'],
         ['F', 'favorite'], ['V', 'open in VLC'], ['Esc', 'back to the list']]]
     ],
     cantPlay: 'Cannot play this video here. Press V to open it in VLC.',

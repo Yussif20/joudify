@@ -84,10 +84,11 @@ function handle(req, res) {
     res.setHeader('Accept-Ranges', 'bytes'); res.setHeader('Content-Type', 'video/webm'); res.setHeader('Content-Length', e - s + 1);
     if (r) state.ranges.push(m[3] + ':' + s);
     if (state.slow) {   /* a slow server: state.slow bytes every 50 ms */
-      var buf = fs.readFileSync(f).slice(s, e + 1), off = 0, step = state.slow;
+      var buf = fs.readFileSync(f).slice(s, e + 1), off = 0;
       var tm = setInterval(function () {
         if (res.destroyed || off >= buf.length) { clearInterval(tm); if (!res.destroyed) res.end(); return; }
-        res.write(buf.slice(off, off += step));
+        if (!state.slow) { res.end(buf.slice(off)); off = buf.length; return; }   /* the server recovered */
+        res.write(buf.slice(off, off += state.slow));
       }, 50);
       return;
     }

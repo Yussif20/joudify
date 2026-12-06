@@ -617,6 +617,37 @@ tests.resume = async () => {
   await t.close();
 };
 
+tests.buffer = async () => {
+  mock.state.mode = 'hls'; mock.state.slow = 0;
+  const t = await launch(); await login(t);
+  await t.tab('vod'); await t.pg.waitForFunction(() => document.getElementById('itemsHead').textContent.indexOf('30') >= 0);
+  await t.keys('ArrowDown', 'ArrowRight', 'Enter'); await t.pg.waitForSelector('.detail');
+  mock.state.slow = 150;                         // the server sends about 3 KB/s; the video needs about 5
+  await t.keys('Enter');
+  check('starts on a slow server', await t.pg.waitForFunction(() => document.getElementById('video').currentTime > 0.3, null, { timeout: 60000 }).then(() => true, () => false));
+  await t.keys('i'); await sleep(300);
+  check('I shows stream info', await t.pg.isVisible('#pinfo') && (await t.text('#pinfo')).includes('Buffer') && (await t.text('#pinfo')).includes('Stalls'));
+  check('a stall holds the picture to refill', await t.pg.waitForFunction(() => document.getElementById('video').playbackRate === 0 && /Buffering\.\.\. \d+%/.test(document.getElementById('pmsg').textContent), null, { timeout: 90000, polling: 100 }).then(() => true, () => false));
+  const at = await t.ev(() => document.getElementById('video').currentTime);
+  check('the picture is held, not paused', await t.ev(() => !document.getElementById('video').paused));
+  await t.shot('buffering');
+  mock.state.slow = 0;                           // the server recovers
+  check('playback continues once the cushion is there', await t.pg.waitForFunction((a) => { const v = document.getElementById('video'); return v.playbackRate === 1 && v.currentTime > a + 1 && document.getElementById('pmsg').textContent === ''; }, at, { timeout: 30000, polling: 100 }).then(() => true, () => false));
+  const stalls = await t.ev(() => window.IPTV.player.stalls); await sleep(1200);
+  check('the stall is counted', stalls >= 1 && new RegExp('Stalls\\s+' + stalls).test(await t.text('#pinfo')));
+  await t.ev(() => { const v = document.getElementById('video'); v.currentTime = v.duration * 0.6; }); await sleep(1500);
+  check('a seek is not treated as a stall', await t.ev(() => window.IPTV.player.stalls) === stalls && await t.ev(() => document.getElementById('video').playbackRate) === 1);
+  await t.keys('i'); check('I hides it again', !(await t.pg.isVisible('#pinfo')));
+  await t.keys('Escape'); await t.pg.waitForSelector('#main:not(.hidden)');
+  // live through hls.js with the tuned settings
+  await t.tab('live'); await t.pg.click('#items .row >> nth=1');
+  check('live still plays with the tuned engine', await t.playing(1));
+  await t.keys('i'); await sleep(1200);
+  check('info names the engine', (await t.text('#pinfo')).includes('HLS'));
+  check('no console errors', t.errors.length === 0);
+  await t.close();
+};
+
 tests.lock = async () => {
   const t = await launch(); await login(t);
   check('Back button hidden at the top level', await t.ev(() => getComputedStyle(document.getElementById('backBtn')).visibility) === 'hidden');

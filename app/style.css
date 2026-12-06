@@ -325,3 +325,10 @@ body.noleft #left { display: none; }
 
 /* the wordmark makes room for the tabs in a narrow window */
 @media (max-aspect-ratio: 3/2) { #brand span { display: none; } }
+
+/* stream info (key I) */
+#pinfo {
+  position: absolute; left: 3vw; top: 4vh; z-index: 4; padding: 1.4vh 1.4vw; border-radius: 1.6vh; font-size: 2.1vh; line-height: 3.1vh;
+  background: rgba(18,13,31,.86); border: 1px solid #453a6e; color: #d9cff0; pointer-events: none; white-space: pre;
+}
+#pinfo b { color: #b79cff; font-weight: 500; }

@@ -1,6 +1,6 @@
 # Joudify
 
-(Called "My IPTV" until December 2026. The app id, the data folder `%APPDATA%my-iptv-pc` and
+(Called "My IPTV" until December 2026. The app id, the data folder `%APPDATA%\my-iptv-pc` and
 the `iptv.*` storage keys keep the old name on purpose, so an update keeps logins and settings.)
 
 A personal IPTV player (Xtream Codes and M3U) with two builds:
@@ -82,6 +82,14 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
 - Live playback: tries the saved format (HLS or MPEG-TS). If it never starts, tries the other
   one and remembers it only after 10 s of stable playback. If a playing stream drops, it
   reconnects in the same format up to 3 times. hls.js media errors use `recoverMediaError()`.
+- Buffering: `platform.js` tunes the engines (hls.js: 60 s forward buffer, no low-latency
+  chasing, more retries; mpegts.js: stash buffer on, no latency chasing, source buffer cleanup
+  for long live sessions). An engine may expose `stats()` -> {name, bps}. After a `waiting`
+  event `player.js` holds the picture with `playbackRate = 0` (not pause, so pause logic and
+  the OSD are untouched) until 4-10 s are buffered ahead (grows with `pl.stalls`), or 8 s pass
+  without new data, or 45 s in all. Only when `P.canHold`; a seek is never a stall. Key I
+  (`K.INFO`) shows `#pinfo`. Test with `mock.state.slow` (bytes per 50 ms, 0 = unthrottled).
+  On the TV: check that `playbackRate = 0` works on native video before setting `canHold`.
 - PC security: `webSecurity` is on. `main.js` adds `Access-Control-Allow-Origin: *` to
   responses so the local page can read the IPTV server. Accounts are stored with `safeStorage`.
 
@@ -96,11 +104,11 @@ The tests open real windows. Moving the real mouse over them while they run can 
 mouse and lock groups (the app reacts to it, correctly); re-run that group if so.
 
     npm run media      generate the sample videos the tests need (git-ignored, needs ffmpeg)
-    npm run dist       build distJoudify Setup.exe (per-user NSIS installer, electron-builder)
-    npm run dist:portable   build distJoudify.exe (single file, no install)
+    npm run dist       build dist\Joudify Setup.exe (per-user NSIS installer, electron-builder)
+    npm run dist:portable   build dist\Joudify.exe (single file, no install)
 
-To test a packaged build: set `IPTV_EXE` to `distwin-unpackedJoudify.exe` and run `node test/run.js`.
-The app keeps its data in `%APPDATA%my-iptv-pc` for both `npm start` and the .exe.
+To test a packaged build: set `IPTV_EXE` to `dist\win-unpacked\Joudify.exe` and run `node test/run.js`.
+The app keeps its data in `%APPDATA%\my-iptv-pc` for both `npm start` and the .exe.
 
 ## Porting to the TV (next step)
 

@@ -13,11 +13,11 @@ Double-click **Start Joudify.bat** (the first run downloads Electron), or:
 
     npm run dist
 
-This writes `distJoudify Setup.exe`. Run it once: it installs for your Windows user (no
+This writes `dist\Joudify Setup.exe`. Run it once: it installs for your Windows user (no
 admin needed), adds Start menu and desktop shortcuts, and can be removed from Windows
 Settings > Apps. Uninstalling keeps your saved login and favorites.
 
-`npm run dist:portable` builds `distJoudify.exe` instead, a single file that runs without
+`npm run dist:portable` builds `dist\Joudify.exe` instead, a single file that runs without
 installing. Both use the same saved login and favorites as `npm start`, and `app/config.js`
 is never packed into either.
 
@@ -66,7 +66,7 @@ list are a guide, not a lock.
 - The **Downloads** tab shows progress and free disk space. Enter (or click) plays a finished
   download, pauses or resumes an unfinished one; **Del** deletes it.
 - A downloaded movie or episode plays from the disk automatically wherever you open it.
-- Files go to `VideosJoudify` (or `VideosMy IPTV` if that folder exists from before the rename) (change it in Settings > Download folder). One file downloads at
+- Files go to `Videos\Joudify` (or `Videos\My IPTV` if that folder exists from before the rename) (change it in Settings > Download folder). One file downloads at
   a time; an interrupted download continues where it stopped, also after closing the app.
 - Settings > *Pause downloads while watching* (on by default): many providers allow only one
   connection, so downloads wait while you watch a stream and continue afterwards.
@@ -107,6 +107,18 @@ list are a guide, not a lock.
 | | A / S | audio track / subtitles |
 | | R | picture: fit, fill, stretch |
 | | V | open the stream in VLC |
+| | I | stream info: picture size, buffer, download speed, stalls |
+
+## Smooth playback
+
+- The app keeps up to a minute of video buffered ahead (live and movies) and retries a slow
+  or dropped connection patiently before giving up.
+- If the picture does run dry, it waits until a few seconds are buffered before it continues
+  ("Buffering... 60%"), and waits a little longer each time it happens in the same video, so a
+  slow connection gives one short wait instead of constant stutter.
+- Press **I** while watching to see why: if *Speed* is below what the video needs, the
+  connection or the provider is too slow at that moment and no player can fix that. A lower
+  quality version of the channel, a cable instead of Wi-Fi, or downloading the movie first will.
 
 Mouse: click to open, wheel to scroll, **Back** button at the top left (and in the player bar).
 **Lock** (top right, or in the player bar) blocks every key and click until you click the
