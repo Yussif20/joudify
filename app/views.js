@@ -64,6 +64,7 @@
       { set: 'autoLast', n: 'Open the last channel when the app starts', v: S.autoLast ? 'On' : 'Off' },
       { set: 'autoResume', n: 'Continue the movie or episode that was playing when the app closed', v: S.autoResume ? 'On' : 'Off' },
       { set: 'grid', n: 'Movies and series view', v: S.grid ? 'Posters' : 'List' },
+      { set: 'motion', n: 'Animations', v: S.motion ? 'On' : 'Off' },
       { set: 'showHidden', n: 'Show hidden categories (to un-hide them)', v: S.showHidden ? 'On' : 'Off' }
     ];
     if (A.isXtream()) rows.push({ set: 'fmt', n: 'Live stream format', v: S.fmt === 'ts' ? 'MPEG-TS' : 'HLS' });

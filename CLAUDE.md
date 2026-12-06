@@ -27,6 +27,8 @@ A personal IPTV player (Xtream Codes and M3U) with two builds:
                           small pick list (A.pick) and text prompt (A.prompt)
     app/downloads.js      Downloads tab and buttons; does nothing unless P.hasDownloads
     app/boot.js           login screen, saved accounts, migration, start-up, offline start
+    app/style.css         the whole look; palette listed in the comment at its top
+    app/fonts/            bundled Outfit (Latin) and Tajawal (Arabic), SIL OFL, licences alongside
     app/lib/              vendored hls.js and mpegts.js (PC only)
     test/                 mock.js (mock server), run.js (Playwright + Electron), check-es5.js
 
@@ -39,6 +41,12 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
 - Anything that differs between PC and TV goes in `platform.js` (`A.plat`), never as an
   `if (PC)` in shared files. Shared code reads flags like `P.hasVolume`, `P.clickOpens`,
   `P.label.*` and calls `P.createEngine`, `P.mapKey`, `P.ownKey`, `P.loadAccounts`.
+- CSS: no custom properties (`var(--x)`) either, old Chromium has none; colours are literal and
+  listed once at the top of `style.css`. Row, cell, head and strip heights feed the list
+  windowing in `views.js`: restyle freely, but do not change those heights. No entrance
+  animations on rows / cells (they are redrawn often); `body.nomotion` (Settings > Animations)
+  must switch every transition off. Outfit is a variable font: Chromium < 62 on old TVs shows
+  it at one weight, which is acceptable.
 - No inline scripts, inline event handlers or `style="..."` attributes: the CSP blocks them.
   Set styles from JS (`el.style.x`) or with classes.
 - Never write a real server address, username or password into a file that could be committed.

@@ -526,6 +526,12 @@ tests.keys = async () => {
   mock.state.mode = 'hls';
   const t = await launch(); await login(t);
   const tabId = () => t.ev(() => window.IPTV.TABS[window.IPTV.ui.tab].id);
+  await t.ev(() => document.fonts.ready.then(() => 1));
+  check('bundled fonts are loaded', await t.ev(() => document.fonts.check('16px Outfit') && document.fonts.check('16px Tajawal', 'قناة') && getComputedStyle(document.querySelector('#items .row')).fontFamily.indexOf('Outfit') === 0));
+  check('tabs stay on one line', await t.ev(() => { const el = document.querySelectorAll('#tabs .tab'); const last = el[el.length - 1].getBoundingClientRect(); return el[0].offsetHeight < innerHeight * 0.075 && last.right <= document.getElementById('tabs').getBoundingClientRect().right + 1; }));
+  await t.ev(() => { window.IPTV.settings.motion = false; window.IPTV.saveSettings(); });
+  check('Animations: Off switches motion off', await t.ev(() => document.body.classList.contains('nomotion') && getComputedStyle(document.querySelector('.tab')).transitionDuration === '0s'));
+  await t.ev(() => { window.IPTV.settings.motion = true; window.IPTV.saveSettings(); });
   await t.keys('F1'); check('F1 shows the key list', await t.pg.isVisible('#help') && (await t.text('#help')).includes('30 seconds'));
   await t.shot('help');
   await t.keys('ArrowRight'); check('any key closes it without doing anything else', !(await t.pg.isVisible('#help')) && await tabId() === 'live');

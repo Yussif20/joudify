@@ -38,6 +38,7 @@ is never packed into either.
   background when older than 12 hours, or with Settings > Reload channel lists.
 - The saved login is encrypted with your Windows user account.
 - Profiles, a kid profile and offline downloads: see below.
+- Settings > Animations: Off removes the fades and the focus lift, for a slow PC.
 
 ## Profiles and the kid profile
 

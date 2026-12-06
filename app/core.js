@@ -74,13 +74,14 @@
   };
 
   /* ---------- settings (stored values on top of defaults) ---------- */
-  var DEFAULTS = { autoResume: true, autoLast: true, showHidden: false, fmt: 'm3u8', grid: true, vol: 1, muted: false, aspect: 'fit' };
+  var DEFAULTS = { motion: true, autoResume: true, autoLast: true, showHidden: false, fmt: 'm3u8', grid: true, vol: 1, muted: false, aspect: 'fit' };
   A.settings = (function () {
     var s = A.store.get('settings', null) || {}, out = {}, k;
     for (k in DEFAULTS) if (DEFAULTS.hasOwnProperty(k)) out[k] = s[k] === undefined || typeof s[k] !== typeof DEFAULTS[k] ? DEFAULTS[k] : s[k];
     return out;
   })();
-  A.saveSettings = function () { A.store.set('settings', A.settings); };
+  A.applyMotion = function () { A.setCls(document.body, 'nomotion', !A.settings.motion); };
+  A.saveSettings = function () { A.store.set('settings', A.settings); A.applyMotion(); };
 
   /* ---------- per-account data: favorites, hidden categories, positions ---------- */
   var USER_KEYS = ['favs', 'hidden', 'pos', 'last', 'recent', 'allow', 'open'];
@@ -174,6 +175,7 @@
   A.touch = function () { A.ver++; };
 
   document.body.className += ' plat-' + A.plat.name;
+  A.applyMotion();
   /* hide broken logos and posters */
   document.addEventListener('error', function (e) {
     var t = e.target;
