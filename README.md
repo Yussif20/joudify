@@ -109,6 +109,11 @@ list are a guide, not a lock.
 | | V | open the stream in VLC |
 | | I | stream info: picture size, buffer, download speed, stalls |
 
+## TV version
+
+`npm run tv` builds the LG webOS TV app from this same code into `..\lg-iptv\app`.
+See `..\lg-iptv\README.md` for installing it on the TV and the remote keys.
+
 ## Smooth playback
 
 - The app keeps up to a minute of video buffered ahead (live and movies) and retries a slow

@@ -51,7 +51,7 @@ function createWindow() {
     }
   });
   if (s.maximized) win.maximize();
-  win.loadFile(path.join(__dirname, 'app', 'index.html'), TEST ? { query: { test: '1' } } : undefined);
+  win.loadFile(path.join(TEST && process.env.IPTV_APP_DIR ? process.env.IPTV_APP_DIR : path.join(__dirname, 'app'), 'index.html'), TEST ? { query: { test: '1' } } : undefined);
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
     if (input.key === 'F12' && !app.isPackaged) win.webContents.toggleDevTools();

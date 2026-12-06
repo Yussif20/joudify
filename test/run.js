@@ -14,11 +14,11 @@ function check(name, cond) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function launch(dir) {
+async function launch(dir, extraEnv) {
   dir = dir || fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-test-'));
   // IPTV_EXE=path\to\exe tests a packaged build instead of the source tree
   const exe = process.env.IPTV_EXE;
-  const app = await _electron.launch({ executablePath: exe || undefined, args: exe ? [] : [ROOT], env: Object.assign({}, process.env, { IPTV_TEST: '1', IPTV_USER_DATA: dir }) });
+  const app = await _electron.launch({ executablePath: exe || undefined, args: exe ? [] : [ROOT], env: Object.assign({}, process.env, { IPTV_TEST: '1', IPTV_USER_DATA: dir }, extraEnv || {}) });
   const pg = await app.firstWindow();
   pg.on('pageerror', (e) => { console.log('  PAGEERROR ' + e.message); failed.push(current + ': page error ' + e.message); });
   const errors = [];
@@ -646,6 +646,58 @@ tests.buffer = async () => {
   check('info names the engine', (await t.text('#pinfo')).includes('HLS'));
   check('no console errors', t.errors.length === 0);
   await t.close();
+};
+
+tests.tv = async () => {
+  if (process.env.IPTV_EXE) { console.log('  (skipped for a packaged PC build)'); return; }
+  // build the TV app into a scratch folder and run it in the same shell, driven by remote key codes
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-tv-'));
+  require('child_process').execFileSync(process.execPath, [path.join(ROOT, 'build', 'make-tv.js'), out]);
+  check('TV build has no PC-only files', !fs.existsSync(path.join(out, 'lib')) && !fs.existsSync(path.join(out, 'downloads.js')) && fs.existsSync(path.join(out, 'appinfo.json')));
+  const t = await launch(null, { IPTV_APP_DIR: out });
+  const rk = async (...codes) => { for (const c of codes) { await t.ev((k) => { const e = new Event('keydown', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'keyCode', { value: k }); (document.activeElement || document.body).dispatchEvent(e); }, c); await sleep(60); } };
+  const R = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, GREEN: 404, YELLOW: 405, BLUE: 406, PLAY: 415, PAUSE: 19, FF: 417, INFO: 457 };
+  await t.pg.waitForSelector('#login:not(.hidden)');
+  check('TV platform is loaded, no PC engines', await t.ev(() => window.IPTV.plat.name === 'tv' && !window.Hls && !window.mpegts));
+  check('password is shown while typing with the remote', await t.ev(() => document.getElementById('fPass').type === 'text'));
+  check('no file or offline choice on the TV', !(await t.pg.isVisible('[data-f=file]')) && !(await t.pg.isVisible('[data-f=offline]')));
+  await login(t);
+  check('fonts load from the app folder', await t.ev(() => document.fonts.check('16px Outfit')));
+  check('no Downloads section', await t.ev(() => window.IPTV.TABS.every((x) => x.id !== 'dl')));
+  await rk(R.DOWN, R.RIGHT);
+  check('hints name the colour buttons', /Yellow/.test(await t.text('#hint')) && !/right-click/.test(await t.text('#hint')));
+  await rk(R.DOWN, R.YELLOW); await sleep(200);
+  check('Yellow adds a favorite', await t.pg.locator('#items .star').count() === 1);
+  await rk(R.LEFT, R.DOWN, R.BLUE); await sleep(200);
+  check('Blue hides a category', await t.ev(() => Object.keys(window.IPTV.user.hidden.live).length === 1));
+  await rk(R.BACK); await sleep(150);
+  check('Back goes to the top bar', await t.ev(() => window.IPTV.ui.zone === 'tabs'));
+  await rk(R.BACK); await sleep(150);
+  check('Back on the top bar warns before exit', /Back again to exit/.test(await t.text('#toast')));
+  await sleep(2600);
+  // a movie with the TV's own player
+  await t.tab('vod'); await t.pg.waitForFunction(() => document.getElementById('itemsHead').textContent.indexOf('30') >= 0);
+  await rk(R.DOWN, R.RIGHT, R.OK); await t.pg.waitForSelector('.detail');
+  await rk(R.OK);
+  check('movie plays with the native player', await t.playing(1));
+  check('no engine is used', await t.ev(() => !window.IPTV.player.engine));
+  await rk(R.PAUSE); await sleep(300);
+  check('Pause key pauses', await t.ev(() => document.getElementById('video').paused));
+  await rk(R.PLAY); await sleep(300);
+  check('Play key continues', await t.ev(() => !document.getElementById('video').paused));
+  const before = await t.ev(() => document.getElementById('video').currentTime);
+  await rk(R.FF); await sleep(800);
+  check('Fast forward jumps ahead', await t.ev(() => document.getElementById('video').currentTime) > before + 60);
+  await rk(R.INFO); await sleep(1200);
+  check('INFO shows stream info', await t.pg.isVisible('#pinfo') && /Buffer/.test(await t.text('#pinfo')));
+  check('player hint names remote keys', /Yellow/.test(await t.text('#osdHint')) && !/F1|VLC/.test(await t.text('#osdHint')));
+  await t.shot('tv-player');
+  await rk(R.BACK); await t.pg.waitForSelector('#main:not(.hidden)');
+  check('position is remembered', await t.ev(() => Object.keys(window.IPTV.user.pos || {}).length === 1));
+  await t.shot('tv-main');
+  check('no console errors', t.errors.length === 0);
+  await t.close();
+  fs.rmSync(out, { recursive: true, force: true });
 };
 
 tests.lock = async () => {

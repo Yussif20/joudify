@@ -6,7 +6,7 @@ the `iptv.*` storage keys keep the old name on purpose, so an update keeps login
 A personal IPTV player (Xtream Codes and M3U) with two builds:
 
 - `Documents\lg-iptv-pc\`  Electron app for Windows. **This repo. The current, improved code.**
-- `Documents\lg-iptv\`     LG webOS TV app, still the old single-file version. To be re-ported from here.
+- `Documents\lg-iptv\`     LG webOS TV app. Its `app/` is generated from this repo by `npm run tv`.
 
 ## Layout
 
@@ -30,6 +30,8 @@ A personal IPTV player (Xtream Codes and M3U) with two builds:
     app/style.css         the whole look; palette listed in the comment at its top
     app/fonts/            bundled Outfit (Latin) and Tajawal (Arabic), SIL OFL, licences alongside
     app/lib/              vendored hls.js and mpegts.js (PC only)
+    tv/                   TV-ONLY. platform.js and appinfo.json for the webOS build
+    build/make-tv.js      assembles the TV app (npm run tv)
     test/                 mock.js (mock server), run.js (Playwright + Electron), check-es5.js
 
 All modules hang off one global, `window.IPTV` (`A` in the code). No build step, no framework.
@@ -103,6 +105,7 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
 The tests open real windows. Moving the real mouse over them while they run can fail the
 mouse and lock groups (the app reacts to it, correctly); re-run that group if so.
 
+    npm run tv         build the LG TV app into ..\lg-iptv\app
     npm run media      generate the sample videos the tests need (git-ignored, needs ffmpeg)
     npm run dist       build dist\Joudify Setup.exe (per-user NSIS installer, electron-builder)
     npm run dist:portable   build dist\Joudify.exe (single file, no install)
@@ -110,18 +113,22 @@ mouse and lock groups (the app reacts to it, correctly); re-run that group if so
 To test a packaged build: set `IPTV_EXE` to `dist\win-unpacked\Joudify.exe` and run `node test/run.js`.
 The app keeps its data in `%APPDATA%\my-iptv-pc` for both `npm start` and the .exe.
 
-## Porting to the TV (next step)
+## The TV build
 
-1. Copy `app/` (without `lib/`, `platform.js` and `downloads.js`) into `lg-iptv\app\`, keep its `appinfo.json`.
-2. Write the TV `platform.js`: `name: 'tv'`, `clickOpens: false`, `hasVolume: false`,
-   `hasExternal: false`, `hasFullscreen: false`, `hasDownloads: false`, `showPassword: true`, `formats: ['m3u8', 'ts']`,
-   `label` without `fav`/`hide`/`audio`/`subs`/`kid`/`dl` (the hints then name the colour buttons;
-   the green button marks an item for the kid profile),
-   `mapKey` returning the key unchanged, `createEngine` returning null (native video),
-   `exit` via `webOS.platformBack()`, accounts in localStorage.
-3. Remove the two `lib/` script tags and the `downloads.js` tag from the TV `index.html`.
-   The profile name prompt uses a text input: check it with the TV's on-screen keyboard.
-4. Check on a real TV: worker + IndexedDB on old webOS, poster grid speed, memory with a big list.
+`npm run tv` (`build/make-tv.js`) writes the webOS app into `..\lg-iptv\app`: the shared
+files of `app/` (no `lib/`, no `downloads.js`, their script tags removed from index.html),
+`tv/platform.js` as platform.js, `tv/appinfo.json`, the fonts and 80 / 130 px icons. That
+folder is output only; `config.js` in it is the owner's and is never read or replaced.
+Packaging and installing (`ares-package`, `ares-install`) are described in `..\lg-iptv\README.md`.
+
+`tv/platform.js`: native video (`createEngine` returns null), remote key codes are already
+the `K` codes (INFO 457 is mapped to `K.INFO`), labels without fav / hide / audio / subs / kid
+so the hints name the colour buttons (green marks an item for the kid profile in lists and is
+subtitles while watching), accounts in localStorage, `canHold: false`, no downloads / VLC /
+volume / full screen. `node test/run.js tv` builds it to a scratch folder and drives it in
+Electron (`IPTV_APP_DIR`, test mode only) with synthetic remote key codes. That proves the
+shared code works with the TV platform, not that a real TV plays the streams: the list of
+things to check on the TV is in `..\lg-iptv\CLAUDE.md`.
 
 - Keyboard-only extras come from the platform: `P.shortcut(k, e, inInput)` returns an action
   name (`help`, `search`, `tabN`) and `P.help` is the key list shown by F1. The TV has neither.

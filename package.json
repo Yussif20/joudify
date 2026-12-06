@@ -9,6 +9,7 @@
     "check": "node test/check-es5.js",
     "test": "node test/check-es5.js && node test/run.js",
     "media": "node test/make-media.js",
+    "tv": "node build/make-tv.js",
     "dist": "electron-builder --win nsis",
     "dist:portable": "electron-builder --win portable"
   },
