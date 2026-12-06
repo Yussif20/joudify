@@ -32,6 +32,7 @@
 
   function setSrc() {
     var it = pl.item, url = A.streamUrl(it, pl.fmt), gen, pr;
+    if (A.dlHold) A.dlHold(url);
     pmsg('Loading...');
     pl.failed = false;
     killEngine(); clearTimers();
@@ -84,6 +85,7 @@
     var id;
     savePos();
     pl.active = false;
+    if (A.dlHold) A.dlHold('');
     clearInterval(posTimer); clearTimeout(osdTimer); clearTimers();
     closeMenu(); A.numCancel();
     killEngine();
@@ -238,7 +240,7 @@
     var it = pl.item;
     if (!P.hasExternal || !it) return;
     try { video.pause(); } catch (e) {}
-    P.openExternal(A.streamUrl(it, it.t === 'live' ? 'ts' : pl.fmt), function (ok) {
+    P.openExternal(A.remoteUrl(it, it.t === 'live' ? 'ts' : pl.fmt), function (ok) {
       A.toast(ok ? 'Opened in ' + P.externalName : P.externalName + ' was not found on this device');
     });
   }

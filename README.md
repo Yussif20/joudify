@@ -34,6 +34,41 @@ is never packed into either.
 - Channel lists are saved on the PC, so the app opens instantly; they refresh in the
   background when older than 12 hours, or with Settings > Reload channel lists.
 - The saved login is encrypted with your Windows user account.
+- Profiles, a kid profile and offline downloads: see below.
+
+## Profiles and the kid profile
+
+Settings > **Profiles** > *Add a kid profile*. Each profile has its own favorites, history and
+resume positions. With more than one profile the app asks "Who's watching?" at start, and the
+profile name at the top right (or the **P** key) switches.
+
+- **Choosing what she sees** (from your own profile): press **K** on a channel, movie or series,
+  or on a category to allow the whole category. The same thing is the smiley icon that appears
+  next to the star when you point at a row or poster, and a button on movie and series pages.
+- **Her screen**: three tabs only (My shows, Continue watching, Downloads) with large posters.
+  No Live TV / Movies browsing, no search, no settings, no channel numbers, no favorites editing.
+- **Daily screen time**: Settings > Profiles > her profile > Daily screen time (30 to 180 min).
+  It counts only while something is playing. When it runs out, playback stops and only
+  "Switch profile" is offered. "Add 30 minutes for today" is in the same place.
+- **Start the app in this profile**: same place. The app then opens straight on her screen.
+
+There is no PIN: she can switch to your profile if she knows how. The limit and the allow
+list are a guide, not a lock.
+
+## Downloads (offline)
+
+- Movie page: **Download** button. Episode rows: the arrow icon or **D**. Series page:
+  **Download this season / all episodes**. **D** also works on a movie poster.
+- The **Downloads** tab shows progress and free disk space. Enter (or click) plays a finished
+  download, pauses or resumes an unfinished one; **Del** deletes it.
+- A downloaded movie or episode plays from the disk automatically wherever you open it.
+- Files go to `VideosMy IPTV` (change it in Settings > Download folder). One file downloads at
+  a time; an interrupted download continues where it stopped, also after closing the app.
+- Settings > *Pause downloads while watching* (on by default): many providers allow only one
+  connection, so downloads wait while you watch a stream and continue afterwards.
+- **No connection?** When the server cannot be reached at start, the screen offers
+  *Watch downloads (offline)*. A kid profile sees only downloads of things she is allowed.
+- Not downloadable: live channels and HLS (.m3u8) items.
 
 ## Keys
 
@@ -43,8 +78,12 @@ is never packed into either.
 | | Esc or Backspace | back (twice on the top bar to exit) |
 | | F11 | full screen (Esc leaves full screen first) |
 | | L | lock keyboard and mouse (unlock only by clicking the lock icon) |
+| | P | switch profile (when there is more than one) |
 | Lists | F (or right-click) | favorite |
 | | H (on a category) | hide / un-hide |
+| | K | add to / remove from the kid profile (item or whole category) |
+| | D | download a movie or episode |
+| | Del (Downloads tab) | delete a download |
 | | PgUp / PgDn, Home / End | page, first / last |
 | | 0-9 (Live TV) | jump to a channel number |
 | Watching | F | favorite (for an episode: its series) |

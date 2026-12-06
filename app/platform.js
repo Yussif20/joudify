@@ -73,6 +73,9 @@
     hasVolume: true,         /* the app has its own volume control */
     hasExternal: !!B,        /* can hand a stream to an external player */
     hasFullscreen: !!B,
+    hasDownloads: !!(B && B.dl),   /* offline copies of movies and episodes */
+    dl: B && B.dl,
+    dlUrl: function (id, ext) { return 'iptv-file://' + id + '/v.' + (ext || 'mp4'); },
     showPassword: false,
     canPickFile: !!window.FileReader,
     formats: ['m3u8', 'ts'], /* live engines this platform can try */

@@ -28,6 +28,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "dl-main.js",
       "app/**/*",
       "!app/config.js"
     ],

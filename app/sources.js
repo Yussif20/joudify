@@ -193,7 +193,9 @@
     waiters = {}; m3uWait = null; epgCache = {}; infoCache = {};
   };
 
-  A.streamUrl = function (it, fmt) {
+  /* a finished download plays from the disk */
+  A.streamUrl = function (it, fmt) { return (A.dlLocal && A.dlLocal(it)) || A.remoteUrl(it, fmt); };
+  A.remoteUrl = function (it, fmt) {
     var a = A.account, b, u, p;
     if (it.u) return it.u;
     b = a.server; u = encodeURIComponent(a.username); p = encodeURIComponent(a.password);

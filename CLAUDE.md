@@ -9,6 +9,8 @@ A personal IPTV player (Xtream Codes and M3U) with two builds:
 
     main.js, preload.js   Electron shell: window state, single instance, full screen,
                           encrypted account file, VLC launcher, CORS header injection
+    dl-main.js            PC download manager (main process): queue, .part files, Range resume,
+                          downloads.json index, iptv-file:// protocol for local playback
     app/index.html        screens + script tags (order matters), CSP meta tag
     app/platform.js       PC-ONLY. Key map, labels, hls.js / mpegts.js engines, VLC, vault.
     app/parse.js          Xtream + M3U parsing and list download (also runs in the worker)
@@ -18,7 +20,10 @@ A personal IPTV player (Xtream Codes and M3U) with two builds:
     app/views.js          view model + render(): list, poster grid, details, strip, hints
     app/player.js         playback, recovery, OSD, control bar, tracks, resume, recent
     app/input.js          actions, key handling for the main screen, pointer, channel numbers
-    app/boot.js           login screen, saved accounts, migration, start-up
+    app/profiles.js       profiles, kid allow list, screen time, "Who's watching?" screen,
+                          small pick list (A.pick) and text prompt (A.prompt)
+    app/downloads.js      Downloads tab and buttons; does nothing unless P.hasDownloads
+    app/boot.js           login screen, saved accounts, migration, start-up, offline start
     app/lib/              vendored hls.js and mpegts.js (PC only)
     test/                 mock.js (mock server), run.js (Playwright + Electron), check-es5.js
 
@@ -44,7 +49,23 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
 - State: `A.ui` (screen, tab, zone, sub view), `A.data` (lists), `A.settings`, `A.user`
   (favs, hidden, pos, last, recent; stored per account under `iptv.u.<accountId>.*`).
 - Zones: `tabs`, `input` (search box), `cats`, `items`. Sub views (`ui.sub.kind`):
-  `episodes` (seasons in the left pane), `detail` (movie page), `accounts`.
+  `episodes` (seasons in the left pane), `detail` (movie page), `accounts`, `profiles`,
+  `profedit` (a sub view can have a `parent` that Back returns to).
+- Tabs: `A.ALL_TABS` is every section; `A.setTabs()` fills `A.TABS` for the active profile
+  (kid: My shows, Continue watching, Downloads, Switch profile; offline: Downloads only).
+  Never address a tab by number, use its id.
+- Profiles: `A.profiles` (global, `iptv.profiles`), `A.profile` (active). User data of profile
+  `p0` is stored under the account id (as before profiles existed), others under
+  `<accountId>.<profileId>` (`A.userKey`). A kid profile has `user.allow` = items + whole
+  categories; parents edit it with K / the smiley icon (`A.toggleKid`). No PIN by design.
+  Screen time: `iptv.usage.<profileId>` = {day, sec, extra}; `player.js` ticks it every 10 s.
+- Downloads (PC): the page asks `P.dl.start({url, key, item, title, sub, ext})`; `dl-main.js`
+  builds the file name itself, stores the stream address encrypted (it contains the login) and
+  drops it when the file is complete. The page only ever sees `iptv-file://<id>/v.<ext>`.
+  `A.streamUrl` returns the local copy when there is one; `A.remoteUrl` is always the server.
+  Progress events must not redraw rows (a redraw between mouse-down and mouse-up loses the
+  click): `downloads.js` patches the numbers in place unless a state changed.
+  Shared files call download hooks only if they exist (`A.dlMark && ...`).
 - Lists: `loadType` reads IndexedDB first, else downloads in the worker; cache is refreshed
   in the background after 12 h. M3U playlists fill all three types from one download.
 - Live playback: tries the saved format (HLS or MPEG-TS). If it never starts, tries the other
@@ -72,13 +93,15 @@ The app keeps its data in `%APPDATA%my-iptv-pc` for both `npm start` and the .ex
 
 ## Porting to the TV (next step)
 
-1. Copy `app/` (without `lib/` and `platform.js`) into `lg-iptv\app\`, keep its `appinfo.json`.
+1. Copy `app/` (without `lib/`, `platform.js` and `downloads.js`) into `lg-iptv\app\`, keep its `appinfo.json`.
 2. Write the TV `platform.js`: `name: 'tv'`, `clickOpens: false`, `hasVolume: false`,
-   `hasExternal: false`, `hasFullscreen: false`, `showPassword: true`, `formats: ['m3u8', 'ts']`,
-   `label` without `fav`/`hide`/`audio`/`subs` (the hints then name the colour buttons),
+   `hasExternal: false`, `hasFullscreen: false`, `hasDownloads: false`, `showPassword: true`, `formats: ['m3u8', 'ts']`,
+   `label` without `fav`/`hide`/`audio`/`subs`/`kid`/`dl` (the hints then name the colour buttons;
+   the green button marks an item for the kid profile),
    `mapKey` returning the key unchanged, `createEngine` returning null (native video),
    `exit` via `webOS.platformBack()`, accounts in localStorage.
-3. Remove the two `lib/` script tags from the TV `index.html`.
+3. Remove the two `lib/` script tags and the `downloads.js` tag from the TV `index.html`.
+   The profile name prompt uses a text input: check it with the TV's on-screen keyboard.
 4. Check on a real TV: worker + IndexedDB on old webOS, poster grid speed, memory with a big list.
 
 - Lock (`A.setLock`, input.js): `#lock` overlay eats pointer events and the keydown handler
@@ -88,7 +111,9 @@ The app keeps its data in `%APPDATA%my-iptv-pc` for both `npm start` and the .ex
 
 ## Known gaps
 
-- Verified against the mock server only; needs a pass with a real subscription.
+- Verified against the mock server only; needs a pass with a real subscription
+  (also: whether the provider allows a download and a stream at the same time).
+- Downloads: no HLS (.m3u8) items, no live recording, no automatic downloads, PC only.
 - No EPG for M3U playlists (would need XMLTV). No Stalker portals.
 - Formats Chromium cannot decode (HEVC, AC3) still need "open in VLC".
 - The installer and .exe are unsigned, so Windows SmartScreen may warn on first run on another PC.

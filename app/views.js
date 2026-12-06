@@ -67,6 +67,7 @@
     ];
     if (A.isXtream()) rows.push({ set: 'fmt', n: 'Live stream format', v: S.fmt === 'ts' ? 'MPEG-TS' : 'HLS' });
     rows.push({ set: 'reload', n: 'Reload channel lists from the server', v: '' });
+    if (A.dlSettings) A.dlSettings(rows);
     rows.push({ set: 'accounts', n: 'Accounts and playlists', v: A.accounts.length + ' saved' });
     rows.push({ set: 'profiles', n: 'Profiles (add a kid profile, screen time)', v: A.profile.name });
     if (A.profiles.list.length > 1) rows.push({ set: 'switchProf', n: 'Switch profile', v: '' });
@@ -263,7 +264,7 @@
     if (ui.zone === 'cats' && k === 'episodes') return ok + ' open season  ·  ' + bk;
     if (ui.zone === 'cats' && isLib(id)) return ok + ' open  ·  ' + b + ' hide / un-hide category' + kd + '  ·  ' + pg + ' page';
     if (ui.zone === 'items' && id === 'live' && !k) return ok + ' watch  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite' + kd + '  ·  <b>0-9</b> channel number  ·  ' + bk;
-    if (ui.zone === 'items' && id !== 'settings') return ok + ' ' + (k ? 'play' : 'open') + '  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite' + kd + '  ·  ' + bk;
+    if (ui.zone === 'items' && id !== 'settings') return ok + ' ' + (k ? 'play' : 'open') + '  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite' + kd + (A.dlKey && L.dl && id !== 'live' ? '  ·  <b>' + L.dl + '</b> download' : '') + '  ·  ' + bk;
     if (ui.zone === 'input') return ok + ' type with the keyboard  ·  <b>Down</b> filters and results';
     if (ui.zone === 'tabs') return '<b>Left / Right</b> switch section  ·  <b>Down</b> enter  ·  ' + bk + ' twice to exit' + (P.label.lock ? '  ·  <b>' + P.label.lock + '</b> lock' : '') + (P.tabsHint || '');
     return ok + ' select  ·  ' + bk;

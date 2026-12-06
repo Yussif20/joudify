@@ -24,7 +24,7 @@
     $('fType').textContent = x ? 'Xtream Codes' : 'M3U playlist';
     for (i = 0; i < all.length; i++) {
       name = all[i].getAttribute('data-f');
-      vis = name === 'type' || name === 'go' || (name === 'cancel' ? L.adding : name === 'file' ? (!x && P.canPickFile) :
+      vis = name === 'type' || name === 'go' || (name === 'cancel' ? L.adding : name === 'offline' ? !!(L.keep && !L.adding && A.dlHasDone && A.dlHasDone()) : name === 'file' ? (!x && P.canPickFile) :
         (name === 'server' || name === 'user' || name === 'pass') ? x : !x);
       show(all[i], vis);
     }
@@ -48,7 +48,7 @@
 
   /* ---------- connecting ---------- */
   function activate(acc, info) {
-    var old = findAcc(acc.id), i, first, pinned = false;
+    var old = findAcc(acc.id), i;
     if (old && old !== acc) { i = A.accounts.indexOf(old); A.accounts[i] = acc; }
     else if (!old) A.accounts.push(acc);
     A.account = acc;
@@ -57,13 +57,19 @@
     A.resetData();
     A.resetLists();
     A.offline = false;
+    L.keep = null;
+    $('fPass').value = ''; $('fUrl').value = ''; $('fName').value = '';
+    startProfile(acc);
+  }
+  /* shared by a normal start and an offline start */
+  function startProfile(acc) {
+    var first, pinned = false, i;
     first = !L.started; L.started = true;
     if (first) for (i = 0; i < A.profiles.list.length; i++) if (A.profiles.list[i].id === A.profiles.startIn) { A.profile = A.profiles.list[i]; pinned = true; }
     A.loadUser(A.userKey(acc.id));
     A.loadKidMarks();
     A.setTabs();
-    L.adding = false; L.keep = null; L.file = null; L.busy = false;
-    $('fPass').value = ''; $('fUrl').value = ''; $('fName').value = '';
+    L.adding = false; L.file = null; L.busy = false;
     /* more than one profile and none pinned: ask who is watching */
     if (first && A.profiles.list.length > 1 && !pinned) A.showProfiles(true);
     else enterMain(first);
@@ -122,6 +128,7 @@
     for (i = 0; i < f.length; i++) if (f[i].getAttribute('data-f') === name) L.sel = i;
     if (name === 'type') { L.type = L.type === 'xtream' ? 'm3u' : 'xtream'; renderLogin(); }
     else if (name === 'go') submitLogin();
+    else if (name === 'offline') goOffline(L.keep);
     else if (name === 'cancel') { L.adding = false; show($('login'), false); show($('main'), true); ui.screen = 'main'; V.render(); }
     else if (name === 'file') $('fFile').click();
     else { renderLogin(); f[L.sel].querySelector('input').focus(); }
@@ -202,6 +209,21 @@
   }
   A.enterMain = enterMain;
 
+  /* No connection, but there are downloads: open with the Downloads tab only. */
+  function goOffline(acc) {
+    if (!acc) return;
+    A.account = acc;
+    A.resetData(); A.resetLists();
+    A.offline = true;
+    startProfile(acc);
+  }
+  A.goOnline = function () {
+    var acc = A.account;
+    A.offline = false;
+    showLogin('Connecting...');
+    connect(acc, function (err) { failedStart(acc, err); });
+  };
+
   /* A saved account could not connect: let the user retry without retyping. */
   function failedStart(acc, err) {
     L.keep = acc; L.adding = false;
@@ -212,7 +234,7 @@
       $('fPass').placeholder = 'saved - leave empty to use it';
     }
     renderLogin();
-    L.sel = fields().length - 1;   /* the Connect button: OK / Enter retries */
+    for (L.sel = fields().length - 1; L.sel > 0 && fields()[L.sel].getAttribute('data-f') !== 'go'; L.sel--) { /* the Connect button: OK / Enter retries */ }
     showLogin((err || 'Cannot reach the server') + '. Press ' + (P.label.ok || 'OK') + ' to try again.', true);
   }
 

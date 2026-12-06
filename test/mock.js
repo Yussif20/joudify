@@ -2,7 +2,7 @@
    providers rarely send them, so the app must work without. */
 var http = require('http'), fs = require('fs'), path = require('path'), url = require('url');
 
-var state = { mode: 'hls', delay: 0, down: false, hits: {} };
+var state = { mode: 'hls', delay: 0, down: false, hits: {}, slow: 0, ranges: [] };
 function b64(s) { return Buffer.from(s, 'utf8').toString('base64'); }
 
 function lists(user) {
@@ -82,6 +82,15 @@ function handle(req, res) {
     f = path.join(__dirname, 'sample.webm'); st = fs.statSync(f); r = req.headers.range; s = 0; e = st.size - 1;
     if (r) { mm = /bytes=(\d+)-(\d*)/.exec(r); s = +mm[1]; if (mm[2]) e = +mm[2]; res.statusCode = 206; res.setHeader('Content-Range', 'bytes ' + s + '-' + e + '/' + st.size); }
     res.setHeader('Accept-Ranges', 'bytes'); res.setHeader('Content-Type', 'video/webm'); res.setHeader('Content-Length', e - s + 1);
+    if (r) state.ranges.push(m[3] + ':' + s);
+    if (state.slow) {   /* a slow server: state.slow bytes every 50 ms */
+      var buf = fs.readFileSync(f).slice(s, e + 1), off = 0, step = state.slow;
+      var tm = setInterval(function () {
+        if (res.destroyed || off >= buf.length) { clearInterval(tm); if (!res.destroyed) res.end(); return; }
+        res.write(buf.slice(off, off += step));
+      }, 50);
+      return;
+    }
     return fs.createReadStream(f, { start: s, end: e }).pipe(res);
   }
   res.statusCode = 404; res.end('nf ' + p);

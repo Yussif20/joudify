@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src * data:; media-src * blob:; connect-src *; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src * data:; media-src * blob: iptv-file:; connect-src *; worker-src 'self' blob:">
 <title>My IPTV</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -21,6 +21,7 @@
     <div class="field btn" data-f="file">Choose a playlist file...</div>
     <div class="field btn" data-f="go">Connect</div>
     <div class="field btn" data-f="cancel">Cancel</div>
+    <div class="field btn" data-f="offline">Watch downloads (offline)</div>
     <input id="fFile" type="file" class="hidden" accept=".m3u,.m3u8,.txt">
   </div>
 </div>
@@ -95,6 +96,7 @@
 <script src="player.js"></script>
 <script src="input.js"></script>
 <script src="profiles.js"></script>
+<script src="downloads.js"></script>
 <script src="boot.js"></script>
 </body>
 </html>

@@ -4,5 +4,16 @@ contextBridge.exposeInMainWorld('pcBridge', {
   vaultGet: () => ipcRenderer.invoke('vault-get'),
   vaultSet: (str) => ipcRenderer.invoke('vault-set', str),
   toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
+  dl: {
+    list: () => ipcRenderer.invoke('dl-list'),
+    start: (o) => ipcRenderer.invoke('dl-start', o),
+    pause: (id) => ipcRenderer.invoke('dl-pause', id),
+    resume: (id) => ipcRenderer.invoke('dl-resume', id),
+    remove: (id) => ipcRenderer.invoke('dl-remove', id),
+    hold: (on) => ipcRenderer.invoke('dl-hold', on),
+    folder: () => ipcRenderer.invoke('dl-folder'),
+    openFolder: () => ipcRenderer.invoke('dl-open-folder'),
+    onChange: (cb) => ipcRenderer.on('dl-change', (e, s) => cb(s))
+  },
   onFullscreen: (cb) => ipcRenderer.on('fullscreen', (e, on) => cb(!!on))
 });

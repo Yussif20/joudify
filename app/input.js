@@ -302,6 +302,7 @@
       if (k === K.OK) { activateItem(); return true; }
       if (k === K.YELLOW) { A.toggleFav(sub.item); V.detailButtons(sub); V.render(); return true; }
       if (k === K.KID || k === K.GREEN) { A.toggleKid(sub.item); return true; }
+      if (k === K.DL && A.dlAction) { A.dlAction(sub.item); return true; }
       if (k === K.LEFT || k === K.BACK || k === K.ESC) { closeSub(); return true; }
       return k === K.UP || k === K.DOWN;
     }
