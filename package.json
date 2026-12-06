@@ -1,0 +1,9 @@
+{
+  "name": "my-iptv-pc",
+  "version": "1.0.0",
+  "description": "My IPTV - PC version",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "^45.6.1" }
+}

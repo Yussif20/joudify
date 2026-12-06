@@ -1,0 +1,6 @@
+node_modules/
+app/config.js
+test/sample.*
+test/hls/
+test/out/
+dist/
