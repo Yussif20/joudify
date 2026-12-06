@@ -4,3 +4,4 @@ test/sample.*
 test/hls/
 test/out/
 dist/
+dist-new*/
