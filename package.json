@@ -9,7 +9,8 @@
     "check": "node test/check-es5.js",
     "test": "node test/check-es5.js && node test/run.js",
     "media": "node test/make-media.js",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win nsis",
+    "dist:portable": "electron-builder --win portable"
   },
   "devDependencies": {
     "acorn": "^8.19.0",
@@ -30,11 +31,23 @@
       "!app/config.js"
     ],
     "win": {
-      "target": "portable",
+      "target": [
+        "nsis"
+      ],
       "icon": "build/icon.png"
     },
     "portable": {
       "artifactName": "My IPTV.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "My IPTV",
+      "artifactName": "My IPTV Setup.exe",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
     }
   }
 }

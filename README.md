@@ -9,13 +9,17 @@ Double-click **Start My IPTV.bat** (the first run downloads Electron), or:
     npm install
     npm start
 
-## Build a single .exe
+## Install it like a normal app
 
     npm run dist
 
-This writes `distMy IPTV.exe`, a portable app (no install, about 106 MB) you can copy
-anywhere. It uses the same saved login and favorites as `npm start`. `app/config.js` is
-never packed into it.
+This writes `distMy IPTV Setup.exe`. Run it once: it installs for your Windows user (no
+admin needed), adds Start menu and desktop shortcuts, and can be removed from Windows
+Settings > Apps. Uninstalling keeps your saved login and favorites.
+
+`npm run dist:portable` builds `distMy IPTV.exe` instead, a single file that runs without
+installing. Both use the same saved login and favorites as `npm start`, and `app/config.js`
+is never packed into either.
 
 ## What it does
 

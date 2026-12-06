@@ -61,7 +61,8 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
     node test/run.js grid m3u     run some test groups; screenshots land in test/out/
 
     npm run media      generate the sample videos the tests need (git-ignored, needs ffmpeg)
-    npm run dist       build distMy IPTV.exe (portable, electron-builder)
+    npm run dist       build distMy IPTV Setup.exe (per-user NSIS installer, electron-builder)
+    npm run dist:portable   build distMy IPTV.exe (single file, no install)
 
 To test a packaged build: set `IPTV_EXE` to `distwin-unpackedMy IPTV.exe` and run `node test/run.js`.
 The app keeps its data in `%APPDATA%my-iptv-pc` for both `npm start` and the .exe.
@@ -82,4 +83,4 @@ The app keeps its data in `%APPDATA%my-iptv-pc` for both `npm start` and the .ex
 - Verified against the mock server only; needs a pass with a real subscription.
 - No EPG for M3U playlists (would need XMLTV). No Stalker portals.
 - Formats Chromium cannot decode (HEVC, AC3) still need "open in VLC".
-- The .exe is unsigned, so Windows SmartScreen may warn on first run on another PC.
+- The installer and .exe are unsigned, so Windows SmartScreen may warn on first run on another PC.
