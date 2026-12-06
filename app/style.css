@@ -29,7 +29,13 @@ html, body {
 .field.btn.foc { background: #2f81f7; color: #fff; }
 
 /* ---------- main ---------- */
-#tabs { height: 9vh; display: flex; align-items: center; padding: 0 3vw; background: #151a20; }
+#top { height: 9vh; display: flex; align-items: center; padding: 0 3vw; background: #151a20; }
+#tabs { flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden; }
+.tbtn { padding: 1.2vh 1.4vw; border-radius: 1vh; color: #c9d1d9; background: #232b35; font-size: 2.4vh; white-space: nowrap; cursor: pointer; flex: none; }
+.tbtn svg, .cb svg { vertical-align: -0.15em; }
+#backBtn { margin-right: 1.5vw; }
+#backBtn.off { visibility: hidden; }
+.tbtn:hover { background: #2f81f7; color: #fff; }
 .tab { padding: 1.2vh 2vw; margin-right: 1vw; border-radius: 1vh; color: #9aa4b1; font-size: 2.8vh; }
 .tab.cur { color: #fff; background: #232b35; }
 .tab.foc { background: #2f81f7; color: #fff; }
@@ -182,3 +188,16 @@ body.noleft #left { display: none; }
 .plat-pc #items .row:hover, .plat-pc #cats .row:hover, .plat-pc .cell:hover, .plat-pc .tab:hover, .plat-pc .dbtn:hover { background: #1c232c; }
 .plat-pc #items .row.sel.foc:hover, .plat-pc #cats .row.sel.foc:hover, .plat-pc .cell.sel.foc:hover, .plat-pc .tab.foc:hover, .plat-pc .dbtn.sel.foc:hover { background: #2f81f7; }
 .plat-pc .row.info:hover { background: none; cursor: default; }
+
+/* ---------- lock (blocks keyboard and pointer until the icon is clicked) ---------- */
+#lock { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 50; cursor: default; }
+#lockIcon {
+  position: absolute; top: 2vh; right: 2vw; display: flex; align-items: center; cursor: pointer;
+  background: rgba(21,26,32,.92); border: .3vh solid #ffd33d; color: #ffd33d; border-radius: 1.2vh;
+  padding: 1.2vh 1.4vw; font-size: 3.4vh; transition: opacity .4s;
+}
+#lockIcon span { font-size: 2.2vh; margin-left: 1vw; color: #e8eaed; }
+#lockIcon.faded { opacity: .12; }
+#lockIcon.faded span { display: none; }
+#lockIcon.bump { border-color: #fff; }
+#toast { z-index: 60; }

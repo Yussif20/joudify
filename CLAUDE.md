@@ -78,6 +78,11 @@ The app keeps its data in `%APPDATA%my-iptv-pc` for both `npm start` and the .ex
 3. Remove the two `lib/` script tags from the TV `index.html`.
 4. Check on a real TV: worker + IndexedDB on old webOS, poster grid speed, memory with a big list.
 
+- Lock (`A.setLock`, input.js): `#lock` overlay eats pointer events and the keydown handler
+  returns early while `A.locked`. Only a click on `#lockIcon` unlocks.
+- Icon: `build/make-icon.ps1` draws `build/icon.png` (512) and `app/icon.png` (256).
+  `build/after-sign.js` writes it into the .exe with rcedit (electron-builder skipped it).
+
 ## Known gaps
 
 - Verified against the mock server only; needs a pass with a real subscription.

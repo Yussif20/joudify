@@ -229,7 +229,7 @@
     if (ui.zone === 'items' && id === 'live' && !k) return ok + ' watch  ·  ' + y + ' favorite  ·  <b>0-9</b> channel number  ·  ' + pg + ' page  ·  ' + bk;
     if (ui.zone === 'items' && id !== 'settings') return ok + ' ' + (k ? 'play' : 'open') + '  ·  ' + y + ' favorite  ·  ' + pg + ' page  ·  ' + bk;
     if (ui.zone === 'input') return ok + ' type with the keyboard  ·  <b>Down</b> filters and results';
-    if (ui.zone === 'tabs') return '<b>Left / Right</b> switch section  ·  <b>Down</b> enter  ·  ' + bk + ' twice to exit' + (P.tabsHint || '');
+    if (ui.zone === 'tabs') return '<b>Left / Right</b> switch section  ·  <b>Down</b> enter  ·  ' + bk + ' twice to exit' + (P.label.lock ? '  ·  <b>' + P.label.lock + '</b> lock' : '') + (P.tabsHint || '');
     return ok + ' select  ·  ' + bk;
   }
 
@@ -294,6 +294,7 @@
     setHtml($('tabs'), h);
 
     A.setCls(document.body, 'noleft', !hasLeft(id));
+    A.setCls($('backBtn'), 'off', ui.zone === 'tabs' && !ui.sub);
     $('searchBox').className = (id === 'search' && !k ? '' : 'hidden') + (ui.zone === 'input' ? ' foc' : '');
 
     /* categories (or seasons) */

@@ -41,6 +41,7 @@ is never packed into either.
 | Everywhere | Arrows / Enter | move / open |
 | | Esc or Backspace | back (twice on the top bar to exit) |
 | | F11 | full screen (Esc leaves full screen first) |
+| | L | lock keyboard and mouse (unlock only by clicking the lock icon) |
 | Lists | F | favorite |
 | | H (on a category) | hide / un-hide |
 | | PgUp / PgDn, Home / End | page, first / last |
@@ -55,7 +56,11 @@ is never packed into either.
 | | R | picture: fit, fill, stretch |
 | | V | open the stream in VLC |
 
-Mouse: click to open, wheel to scroll. In the player, move the mouse for the control bar,
+Mouse: click to open, wheel to scroll, **Back** button at the top left (and in the player bar).
+**Lock** (top right, or in the player bar) blocks every key and click until you click the
+lock icon in the top right corner; the icon dims after 3 seconds and wakes when you move
+the mouse. Windows shortcuts such as Alt+F4 and Alt+Tab are not blocked.
+ In the player, move the mouse for the control bar,
 click the bar to seek, wheel for volume, double-click for full screen.
 
 ## Tests

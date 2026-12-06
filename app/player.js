@@ -10,6 +10,8 @@
   var osdTimer = null, posTimer = null, stableTimer = null, stallTimer = null, retryTimer = null, lastOsd = 0;
   var ASPECTS = ['fit', 'fill', 'stretch'], ASPECT_NAME = { fit: 'Fit', fill: 'Fill', stretch: 'Stretch' };
 
+  var LOCK_SVG = $('lockBtn').innerHTML.replace(/\s*Lock\s*$/, '');
+
   function pmsg(t) { $('pmsg').textContent = t || ''; }
   function killEngine() { if (pl.eng) { pl.eng.destroy(); pl.eng = null; } }
   function clearTimers() { clearTimeout(stableTimer); clearTimeout(stallTimer); clearTimeout(retryTimer); }
@@ -121,7 +123,7 @@
     return !!it && pl.list.length > 1 && (it.t === 'live' || it.t === 'episode');
   }
   function renderCtl() {
-    var it = pl.item, live = it.t === 'live', b = [], h = '', i, off = video.muted || !video.volume;
+    var it = pl.item, live = it.t === 'live', b = [['back', '&#8249; Back']], h = '', i, off = video.muted || !video.volume;
     if (multi()) b.push(['prev', live ? 'CH -' : 'Previous']);
     if (!live) b.push(['play', video.paused ? 'Play' : 'Pause']);
     if (multi()) b.push(['next', live ? 'CH +' : 'Next']);
@@ -132,6 +134,7 @@
     b = [['audio', 'Audio'], ['subs', 'Subtitles'], ['aspect', 'Picture: ' + ASPECT_NAME[A.settings.aspect]]];
     if (P.hasExternal) b.push(['ext', P.externalName]);
     if (P.hasFullscreen) b.push(['full', 'Full screen']);
+    b.push(['lock', LOCK_SVG + ' Lock']);
     for (i = 0; i < b.length; i++) h += '<span class="cb" data-a="' + b[i][0] + '">' + b[i][1] + '</span>';
     setHtml($('ctl'), h);
     if (P.hasVolume) $('volFill').style.width = (off ? 0 : Math.round(video.volume * 100)) + '%';
@@ -436,6 +439,8 @@
   $('ctl').addEventListener('click', function (e) {
     var a = attrUp(e, 'data-a', $('ctl'));
     e.stopPropagation();
+    if (a === 'back') { A.stopPlay(); return; }
+    if (a === 'lock') { A.setLock(true); return; }
     if (a === 'prev') zap(-1); else if (a === 'next') zap(1);
     else if (a === 'play') togglePause(); else if (a === 'mute') toggleMute();
     else if (a === 'audio') openMenu('audio'); else if (a === 'subs') openMenu('subs');
@@ -461,7 +466,7 @@
   $('bar').addEventListener('mouseleave', function () { show($('barTip'), false); });
   $('bar').addEventListener('click', function (e) { e.stopPropagation(); });
   document.addEventListener('mousemove', function (e) {
-    if (!pl.active) return;
+    if (!pl.active || A.locked) return;
     if (drag === 'vol') setVolume(ratioIn($('vol'), e));
     else if (drag === 'seek') seekTo(ratioIn($('barTrack'), e));
     else if (Date.now() - lastMove > 250) { lastMove = Date.now(); showOsd(); }

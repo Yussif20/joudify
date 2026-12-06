@@ -287,12 +287,51 @@
     return false;
   }
 
+  /* ---------- lock: ignore keyboard and pointer until the lock icon is clicked ---------- */
+  var lockTimer = null;
+  A.locked = false;
+  function lockFlash(bump) {
+    var ic = $('lockIcon');
+    A.setCls(ic, 'faded', false);
+    A.setCls(ic, 'bump', !!bump);
+    clearTimeout(lockTimer);
+    lockTimer = setTimeout(function () { A.setCls(ic, 'faded', true); A.setCls(ic, 'bump', false); }, 3000);
+  }
+  A.setLock = function (on) {
+    if (ui.screen === 'login') return;
+    A.locked = !!on;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    show($('lock'), A.locked);
+    if (A.locked) lockFlash(); else { clearTimeout(lockTimer); A.toast('Unlocked'); }
+  };
+  (function () {
+    var box = $('lock'), names = ['click', 'dblclick', 'mousedown', 'mouseup', 'wheel', 'contextmenu'], i;
+    function eat(e) {
+      e.stopPropagation(); e.preventDefault();
+      if (e.type === 'click' && (e.target === $('lockIcon') || $('lockIcon').contains(e.target))) { A.setLock(false); return; }
+      if (e.type !== 'mouseup') lockFlash(e.type === 'click');
+    }
+    for (i = 0; i < names.length; i++) box.addEventListener(names[i], eat);
+    var mx = -1, my = -1;
+    box.addEventListener('mousemove', function (e) {
+      e.stopPropagation();
+      /* the browser also sends moves when the page changes under a still pointer */
+      if (e.screenX === mx && e.screenY === my) return;
+      mx = e.screenX; my = e.screenY;
+      lockFlash();
+    });
+  })();
+  $('lockBtn').addEventListener('click', function () { A.setLock(true); });
+  $('backBtn').addEventListener('click', function () { if (ui.screen === 'main') { $('q').blur(); onKeyMain(K.BACK); } });
+
   /* ---------- events ---------- */
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode, used = false, tg = e.target, inInput = tg && tg.tagName === 'INPUT';
+    if (A.locked) { e.preventDefault(); lockFlash(true); return; }
     if (P.ownKey && P.ownKey(k)) { e.preventDefault(); return; }
     if (!inInput) k = P.mapKey(k, e);
-    if (k === 9 && ui.screen !== 'login') { e.preventDefault(); return; }   /* Tab would move the browser focus */
+    if (k === 9 && ui.screen !== 'login') { e.preventDefault(); return; }
+    if (k === K.LOCK && ui.screen !== 'login') { A.setLock(true); e.preventDefault(); return; }   /* Tab would move the browser focus */
     if (ui.screen === 'player') used = A.onKeyPlayer(k);
     else if (ui.screen === 'main') used = onKeyMain(k);
     else used = A.onKeyLogin(k);

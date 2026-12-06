@@ -16,7 +16,8 @@
     "acorn": "^8.19.0",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
-    "playwright-core": "^1.65.2"
+    "playwright-core": "^1.65.2",
+    "rcedit": "^5.0.2"
   },
   "build": {
     "appId": "com.yusif.myiptv.pc",
@@ -48,6 +49,7 @@
       "artifactName": "My IPTV Setup.exe",
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": true
-    }
+    },
+    "afterSign": "build/after-sign.js"
   }
 }

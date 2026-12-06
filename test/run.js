@@ -318,6 +318,40 @@ tests.tracks = async () => {
   await t.close();
 };
 
+tests.lock = async () => {
+  const t = await launch(); await login(t);
+  check('Back button hidden at the top level', await t.ev(() => getComputedStyle(document.getElementById('backBtn')).visibility) === 'hidden');
+  await t.pg.click('#cats .row >> nth=2'); await t.pg.click('#tabs .tab >> nth=2'); await t.pg.waitForSelector('#items .cell');
+  await t.pg.click('#items .cell >> nth=0'); await t.pg.waitForSelector('#strip.tall');
+  await t.pg.click('#backBtn'); await t.pg.waitForSelector('#items .cell');
+  check('Back button leaves the episode list', true);
+  await t.pg.click('#tabs .tab >> nth=0'); await t.pg.waitForSelector('#items .row');
+  await t.pg.click('#lockBtn');
+  check('lock icon appears', await t.pg.isVisible('#lockIcon'));
+  await t.keys('ArrowRight', 'ArrowRight', 'Enter', 'Escape', 'Escape', 'F11'); await sleep(400);
+  check('keys do nothing while locked', await t.ev(() => window.IPTV.ui.tab) === 0 && await t.pg.isVisible('#main') && !(await t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen())));
+  await t.pg.mouse.click(700, 300); await t.pg.mouse.click(330, 30); await sleep(200);
+  check('clicks do nothing while locked', await t.ev(() => window.IPTV.ui.tab) === 0 && await t.pg.isVisible('#main'));
+  await t.shot('locked');
+  await t.pg.click('#lockIcon'); await sleep(200);
+  check('clicking the lock icon unlocks', !(await t.pg.isVisible('#lock')) && !(await t.ev(() => window.IPTV.locked)));
+  await t.pg.click('#items .row >> nth=1'); await t.pg.waitForSelector('#player:not(.hidden)'); await t.playing();
+  await t.pg.mouse.move(300, 300); await t.pg.mouse.move(310, 310); await sleep(350);
+  const title = await t.text('#osdTitle');
+  await t.pg.click('[data-a=lock]'); await sleep(4800);
+  await t.keys('Escape', 'ArrowUp', ' '); await t.pg.mouse.click(600, 300); await t.pg.mouse.wheel(0, 300); await sleep(300);
+  check('player stays put while locked', await t.pg.isVisible('#player') && await t.text('#osdTitle') === title && !(await t.pg.isVisible('#osd')));
+  // waits rather than sleeps: the real mouse passing over the window also wakes the icon
+  check('lock icon fades but stays clickable', await t.pg.waitForFunction(() => document.getElementById('lockIcon').classList.contains('faded'), null, { timeout: 15000 }).then(() => true, () => false));
+  await t.pg.click('#lockIcon'); await sleep(200);
+  await t.pg.mouse.move(400, 300); await t.pg.mouse.move(410, 310); await sleep(350);
+  await t.pg.click('[data-a=back]'); await t.pg.waitForSelector('#main:not(.hidden)');
+  check('player Back button returns to the list', true);
+  await t.keys('l'); check('L locks from the keyboard', await t.pg.isVisible('#lock'));
+  await t.keys('l'); check('L does not unlock', await t.pg.isVisible('#lock'));
+  await t.close();
+};
+
 tests.window = async () => {
   const t = await launch(); await login(t);
   await t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 600));
