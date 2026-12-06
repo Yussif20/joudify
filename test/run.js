@@ -303,6 +303,23 @@ tests.window = async () => {
   await t2.close();
 };
 
+tests.migrate = async () => {
+  const t = await launch(); await t.pg.waitForSelector('#login:not(.hidden)');
+  await t.ev((srv) => {     // what the previous version of the app left behind
+    localStorage.setItem('iptv.account', JSON.stringify({ server: 'http://' + srv, username: 'user', password: 'p@ss/1' }));
+    localStorage.setItem('iptv.favs', JSON.stringify([{ t: 'live', id: 1003, n: 'Channel 3', c: '4', i: '', x: '' }]));
+    localStorage.setItem('iptv.settings', JSON.stringify({ autoLast: false, showHidden: false, fmt: 'ts' }));
+  }, SERVER);
+  await sleep(200); await t.close();
+  const t2 = await launch(t.dir);
+  await t2.pg.waitForSelector('#items .row', { timeout: 15000 });
+  check('old saved login still works after the update', true);
+  check('old favorites are kept', (await t2.text('#items')).includes('Channel 3') && await t2.pg.locator('#items .star').count() === 1);
+  check('old settings are kept, new ones get defaults', await t2.ev(() => window.IPTV.settings.fmt === 'ts' && window.IPTV.settings.grid === true));
+  check('plaintext password removed from localStorage', !(await t2.ev(() => JSON.stringify(localStorage))).includes('p@ss'));
+  await t2.close();
+};
+
 (async () => {
   const srv = await mock.start(8765);
   const want = process.argv.slice(2);
