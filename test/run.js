@@ -37,6 +37,15 @@ async function login(t, user, pass) {
   await t.pg.waitForSelector('#items .row');
 }
 
+// Open a row of a list that may be longer than the window: reach it with the keyboard.
+async function openRow(t, txt) {
+  if (await t.ev(() => window.IPTV.ui.zone === 'tabs')) await t.keys('ArrowDown');
+  const [sel, idx] = await t.ev((x) => [window.IPTV.V.viewState().itemSel, window.IPTV.V.viewItems().map((r) => r.n).findIndex((n) => n.indexOf(x) >= 0)], txt);
+  if (idx < 0) throw new Error('no row ' + txt);
+  for (let i = 0; i < Math.abs(idx - sel); i++) await t.keys(idx > sel ? 'ArrowDown' : 'ArrowUp');
+  await t.keys('Enter'); await sleep(150);
+}
+
 const tests = {};
 
 tests.hls = async () => {
@@ -138,7 +147,7 @@ tests.race = async () => {
   await t.pg.fill('#fServer', SERVER); await t.pg.fill('#fUser', 'user'); await t.pg.fill('#fPass', 'p@ss/1'); await t.pg.click('[data-f=go]');
   await t.pg.waitForSelector('#main:not(.hidden)');
   await t.pg.click('#tabs .tab >> text=Settings');              // Settings while the list is still loading
-  await t.keys('ArrowDown'); await t.pg.click('text=Accounts and playlists'); await t.pg.click('text=Remove the active one');
+  await t.keys('ArrowDown'); await openRow(t, 'Accounts and playlists'); await t.pg.click('text=Remove the active one');
   await t.pg.waitForSelector('#login:not(.hidden)');
   await t.pg.fill('#fUser', 'user2'); await t.pg.fill('#fPass', 'pass2'); await t.pg.click('[data-f=go]');
   await t.pg.waitForSelector('#items .row', { timeout: 15000 });
@@ -152,13 +161,13 @@ tests.accounts = async () => {
   const t = await launch(); await login(t);
   await t.keys('ArrowDown', 'ArrowRight', 'f');
   check('favorite added on account 1', await t.pg.locator('#items .star').count() === 1);
-  await t.tab('settings'); await t.pg.click('text=Accounts and playlists'); await t.pg.click('text=Add another account');
+  await t.tab('settings'); await openRow(t, 'Accounts and playlists'); await t.pg.click('text=Add another account');
   await t.pg.waitForSelector('#login:not(.hidden)');
   check('add screen has Cancel', await t.pg.isVisible('[data-f=cancel]'));
   await t.pg.fill('#fServer', SERVER); await t.pg.fill('#fUser', 'user2'); await t.pg.fill('#fPass', 'pass2'); await t.pg.click('[data-f=go]');
   await t.pg.waitForFunction(() => document.getElementById('items').textContent.indexOf('Other 1') >= 0);
   check('second account has its own list and no favorites', await t.pg.locator('#items .star').count() === 0);
-  await t.tab('settings'); await t.pg.click('text=Accounts and playlists');
+  await t.tab('settings'); await openRow(t, 'Accounts and playlists');
   check('both accounts listed', await t.pg.locator('#items .row').count() === 4);
   await t.pg.click('#items .row >> nth=0');
   await t.pg.waitForFunction(() => document.getElementById('items').textContent.indexOf('Channel') >= 0, null, { timeout: 15000 });
@@ -559,6 +568,46 @@ tests.keys = async () => {
   await t.keys('Control+7'); await sleep(200);
   check('Ctrl+7 leaves the player for Settings', await t.pg.isVisible('#main') && await tabId() === 'settings');
   check('no console errors', t.errors.length === 0);
+  await t.close();
+};
+
+tests.resume = async () => {
+  mock.state.mode = 'hls';
+  let t = await launch(); await login(t);
+  const sec = () => t.ev(() => document.getElementById('video').currentTime);
+  await t.tab('vod'); await t.pg.waitForFunction(() => document.getElementById('itemsHead').textContent.indexOf('30') >= 0);
+  await t.keys('ArrowDown', 'ArrowRight', 'Enter'); await t.pg.waitForSelector('.detail'); await t.keys('Enter'); await t.playing(0.3);
+  await t.ev(() => { document.getElementById('video').currentTime = 100; }); await t.pg.waitForFunction(() => !document.getElementById('video').seeking);
+  await t.close();                               // closed while watching, no Back
+  t = await launch(t.dir); await t.pg.waitForSelector('#player:not(.hidden)');
+  check('closing mid-movie: the app reopens it', (await t.text('#osdTitle')).includes('Movie 1'));
+  check('and continues where it stopped', await t.pg.waitForFunction(() => document.getElementById('video').currentTime >= 99, null, { timeout: 15000 }).then(() => true, () => false));
+  await t.keys('ArrowRight'); await t.pg.waitForFunction(() => { const v = document.getElementById('video'); return !v.seeking && v.currentTime > 125; }); await t.keys(' ');
+  await t.keys('Escape'); await t.pg.waitForSelector('#main:not(.hidden)');
+  await t.close();                               // left with Back: nothing to reopen
+  t = await launch(t.dir); await t.pg.waitForSelector('#items .row'); await sleep(500);
+  check('after leaving with Back the app opens normally', !(await t.pg.isVisible('#player')));
+  await t.tab('vod'); await t.keys('ArrowDown', 'ArrowRight', 'Enter'); await t.pg.waitForSelector('.detail');
+  check('the movie page offers the last position', (await t.text('.dbtns')).includes('Resume from 2:1'));
+  // an episode, with the setting off
+  await t.tab('series'); await t.pg.waitForSelector('#items .cell'); await t.pg.click('#items .cell >> nth=0'); await t.pg.waitForSelector('#strip.tall');
+  await t.pg.click('#items .row >> nth=1'); await t.playing(0.3);
+  await t.ev(() => { document.getElementById('video').currentTime = 40; }); await t.pg.waitForFunction(() => !document.getElementById('video').seeking);
+  await t.ev(() => { window.IPTV.settings.autoResume = false; window.IPTV.saveSettings(); });
+  await t.close();
+  t = await launch(t.dir); await t.pg.waitForSelector('#items .row'); await sleep(500);
+  check('setting off: the app does not reopen the video', !(await t.pg.isVisible('#player')));
+  await t.tab('series'); await t.pg.waitForSelector('#items .cell'); await t.pg.click('#items .cell >> nth=0'); await t.pg.waitForSelector('#strip.tall');
+  check('the series opens on the episode last watched', (await t.text('#items .row.sel')).includes('Second'));
+  await t.keys('Enter'); await t.pg.waitForSelector('#player:not(.hidden)');
+  check('the episode continues from its position (40 s)', await t.pg.waitForFunction(() => document.getElementById('video').currentTime >= 39, null, { timeout: 15000 }).then(() => true, () => false));
+  check('no console errors', t.errors.length === 0);
+  // the process is killed (like a TV switched off at the power button): nothing gets a chance to save
+  await t.ev(() => { window.IPTV.settings.autoResume = true; window.IPTV.saveSettings(); document.getElementById('video').currentTime = 120; });
+  await sleep(9000);
+  require('child_process').execSync('taskkill /PID ' + t.app.process().pid + ' /T /F', { stdio: 'ignore' }); await sleep(3000);
+  t = await launch(t.dir); await t.pg.waitForSelector('#player:not(.hidden)');
+  check('killed without warning: still continues near where it was', await t.pg.waitForFunction(() => document.getElementById('video').currentTime >= 119, null, { timeout: 15000 }).then(() => true, () => false) && (await t.text('#osdTitle')).includes('Second'));
   await t.close();
 };
 

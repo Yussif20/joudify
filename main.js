@@ -60,7 +60,7 @@ function createWindow() {
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.on('enter-full-screen', () => win.webContents.send('fullscreen', true));
   win.on('leave-full-screen', () => win.webContents.send('fullscreen', false));
-  win.on('close', saveState);
+  win.on('close', () => { saveState(); try { win.webContents.session.flushStorageData(); } catch (e) {} });
   win.on('closed', () => { win = null; });
 }
 

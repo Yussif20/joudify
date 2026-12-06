@@ -31,6 +31,9 @@ is never packed into either.
 - Movies and series as a poster grid with a details page (switch to a plain list in Settings).
   Search results and favorites use the same poster view.
 - Recently watched list (Favorites > Recently watched) and resume for movies and episodes.
+  The position is saved every few seconds, so closing the app mid-video (without Back) loses
+  nothing: next time the app reopens that movie or episode where it stopped (Settings can
+  turn the reopening off; the position is kept either way).
 - Channel lists are saved on the PC, so the app opens instantly; they refresh in the
   background when older than 12 hours, or with Settings > Reload channel lists.
 - The saved login is encrypted with your Windows user account.

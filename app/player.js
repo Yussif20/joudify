@@ -7,7 +7,7 @@
     active: false, list: null, idx: 0, item: null, fmt: 'm3u8', triedAlt: false, played: false,
     failed: false, retry: 0, gen: 0, eng: null, menu: null, noResume: null
   };
-  var osdTimer = null, posTimer = null, stableTimer = null, stallTimer = null, retryTimer = null, lastOsd = 0;
+  var osdTimer = null, posTimer = null, stableTimer = null, stallTimer = null, retryTimer = null, lastOsd = 0, lastSave = 0;
   var ASPECTS = ['fit', 'fill', 'stretch'], ASPECT_NAME = { fit: 'Fit', fill: 'Fill', stretch: 'Stretch' };
 
   var LOCK_SVG = $('lockBtn').innerHTML.replace(/\s*Lock\s*$/, '');
@@ -60,6 +60,7 @@
     pl.idx = idx; pl.item = it; pl.triedAlt = false; pl.played = false; pl.retry = 0; pl.livePaused = false;
     pl.noResume = opts && opts.fromStart ? it : null;
     pl.fmt = firstFmt(it);
+    setOpen(it);
     if (it.t === 'live') { A.user.last = A.itemCopy(it); A.saveUser('last'); A.epg(it, function () { if (pl.item === it && pl.active) updateOsd(); }); }
     setSrc();
     showOsd();
@@ -84,6 +85,7 @@
   A.stopPlay = function () {
     var id;
     savePos();
+    setOpen(null);
     pl.active = false;
     if (A.dlHold) A.dlHold('');
     clearInterval(posTimer); clearTimeout(osdTimer); clearTimers();
@@ -105,6 +107,7 @@
     var it = pl.item, pos = A.user.pos, k, keys, i;
     if (!pl.active || !it || it.t === 'live') return;
     if (!(video.currentTime > 0)) return;
+    lastSave = Date.now();
     pos[A.itemKey(it)] = { s: Math.floor(video.currentTime), at: Date.now() };
     keys = [];
     for (k in pos) if (pos.hasOwnProperty(k)) keys.push(k);
@@ -115,6 +118,26 @@
     A.saveUser('pos');
   }
 
+  /* Remember what is on screen, so closing the app (or switching the TV off) mid-video
+     can continue there next time. Cleared when the viewer leaves the player themself. */
+  function setOpen(it) {
+    var c = null;
+    if (it && it.t !== 'live') {
+      c = A.itemCopy(it);
+      if (it.st) c.st = it.st;
+      if (it.sr) c.sr = it.sr;
+      if (it.lid) { c.lid = it.lid; c.lx = it.lx; }
+    }
+    if (!c && !A.user.open) return;
+    A.user.open = c; A.saveUser('open');
+  }
+  A.resumeOpen = function () {
+    var it = A.user.open;
+    if (!it || !A.settings.autoResume) return false;
+    if (A.offline && !(A.dlLocal && A.dlLocal(it))) return false;
+    A.startPlay([it], 0);
+    return pl.active;
+  };
   function addRecent(it) {
     var r = A.user.recent, k = A.itemKey(it), i, c;
     for (i = r.length - 1; i >= 0; i--) if (A.itemKey(r[i]) === k) r.splice(i, 1);
@@ -366,13 +389,20 @@
     var it = pl.item, p;
     if (!pl.active || !it || it.t === 'live' || pl.noResume === it) return;
     p = A.user.pos[A.itemKey(it)];
-    if (p && p.s > 60 && (!isFinite(video.duration) || p.s < video.duration - 60)) {
+    if (p && p.s > A.RESUME_MIN && (!isFinite(video.duration) || p.s < video.duration - 60)) {
       try { video.currentTime = p.s; A.toast('Resumed from ' + A.fmtTime(p.s)); } catch (e) {}
     }
   });
   video.addEventListener('timeupdate', function () {
+    if (pl.active && Date.now() - lastSave > 5000) savePos();
     if (pl.active && Date.now() - lastOsd > 900 && !$('osd').classList.contains('hidden')) updateOsd();
   });
+  /* save at every moment the app may be about to go away */
+  video.addEventListener('pause', savePos);
+  video.addEventListener('seeked', savePos);
+  window.addEventListener('pagehide', savePos);
+  window.addEventListener('beforeunload', savePos);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) savePos(); });
   video.addEventListener('ended', function () {
     var it = pl.item;
     if (!pl.active || !it) return;

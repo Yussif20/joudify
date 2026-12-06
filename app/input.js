@@ -130,6 +130,7 @@
   function doSetting(row) {
     var S = A.settings, i, id, sub;
     if (row.set === 'autoLast') S.autoLast = !S.autoLast;
+    else if (row.set === 'autoResume') S.autoResume = !S.autoResume;
     else if (row.set === 'showHidden') S.showHidden = !S.showHidden;
     else if (row.set === 'grid') S.grid = !S.grid;
     else if (row.set === 'fmt') S.fmt = S.fmt === 'ts' ? 'm3u8' : 'ts';

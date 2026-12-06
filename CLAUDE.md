@@ -106,6 +106,10 @@ The app keeps its data in `%APPDATA%my-iptv-pc` for both `npm start` and the .ex
 
 - Keyboard-only extras come from the platform: `P.shortcut(k, e, inInput)` returns an action
   name (`help`, `search`, `tabN`) and `P.help` is the key list shown by F1. The TV has neither.
+- Resume: `savePos` runs every 5 s of playback and on pause / seek / pagehide / beforeunload /
+  visibilitychange. `user.open` is the movie or episode on screen; `stopPlay` clears it, so if it
+  is still set at start-up the app was closed (or the TV switched off) mid-video and
+  `A.resumeOpen()` reopens it. On the TV, check that `visibilitychange` fires on power-off.
 - Lock (`A.setLock`, input.js): `#lock` overlay eats pointer events and the keydown handler
   returns early while `A.locked`. Only a click on `#lockIcon` unlocks.
 - Icon: `build/make-icon.ps1` draws `build/icon.png` (512) and `app/icon.png` (256).

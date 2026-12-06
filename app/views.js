@@ -62,6 +62,7 @@
   function settingsRows() {
     var S = A.settings, rows = [
       { set: 'autoLast', n: 'Open the last channel when the app starts', v: S.autoLast ? 'On' : 'Off' },
+      { set: 'autoResume', n: 'Continue the movie or episode that was playing when the app closed', v: S.autoResume ? 'On' : 'Off' },
       { set: 'grid', n: 'Movies and series view', v: S.grid ? 'Posters' : 'List' },
       { set: 'showHidden', n: 'Show hidden categories (to un-hide them)', v: S.showHidden ? 'On' : 'Off' }
     ];
@@ -135,7 +136,7 @@
   };
   V.detailButtons = function (sub) {
     var p = A.user.pos[A.itemKey(sub.item)], out = [];
-    if (p && p.s > 60) out.push({ act: 'resume', n: 'Resume from ' + A.fmtTime(p.s) });
+    if (p && p.s > A.RESUME_MIN) out.push({ act: 'resume', n: 'Resume from ' + A.fmtTime(p.s) });
     out.push({ act: 'play', n: out.length ? 'Play from the start' : 'Play' });
     out.push({ act: 'fav', n: A.favIdx[A.itemKey(sub.item)] ? 'Remove from favorites' : 'Add to favorites' });
     if (A.canMarkKids()) out.push({ act: 'kid', n: A.kidLabel(sub.item) });

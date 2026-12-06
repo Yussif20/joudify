@@ -74,7 +74,7 @@
   };
 
   /* ---------- settings (stored values on top of defaults) ---------- */
-  var DEFAULTS = { autoLast: true, showHidden: false, fmt: 'm3u8', grid: true, vol: 1, muted: false, aspect: 'fit' };
+  var DEFAULTS = { autoResume: true, autoLast: true, showHidden: false, fmt: 'm3u8', grid: true, vol: 1, muted: false, aspect: 'fit' };
   A.settings = (function () {
     var s = A.store.get('settings', null) || {}, out = {}, k;
     for (k in DEFAULTS) if (DEFAULTS.hasOwnProperty(k)) out[k] = s[k] === undefined || typeof s[k] !== typeof DEFAULTS[k] ? DEFAULTS[k] : s[k];
@@ -83,7 +83,7 @@
   A.saveSettings = function () { A.store.set('settings', A.settings); };
 
   /* ---------- per-account data: favorites, hidden categories, positions ---------- */
-  var USER_KEYS = ['favs', 'hidden', 'pos', 'last', 'recent', 'allow'];
+  var USER_KEYS = ['favs', 'hidden', 'pos', 'last', 'recent', 'allow', 'open'];
   function emptyAllow() { return { items: [], cats: { live: {}, vod: {}, series: {} } }; }
   function fixAllow(a) {
     var t = ['live', 'vod', 'series'], i;
@@ -95,10 +95,11 @@
   }
   A.fixAllow = fixAllow;
   /* allow: what a kid profile may watch (single items and whole categories) */
-  function emptyUser() { return { favs: [], hidden: { live: {}, vod: {}, series: {} }, pos: {}, last: null, recent: [], allow: emptyAllow() }; }
+  function emptyUser() { return { favs: [], hidden: { live: {}, vod: {}, series: {} }, pos: {}, last: null, recent: [], allow: emptyAllow(), open: null };   /* open: the movie / episode on screen when the app was closed */ }
   A.user = emptyUser();
   A.userId = '';
   A.favIdx = {};
+  A.RESUME_MIN = 20;   /* seconds watched before a position is worth resuming */
   A.itemKey = function (it) { return it.t + ':' + it.id; };
   A.rebuildFavIdx = function () {
     A.favIdx = {};
@@ -110,7 +111,7 @@
     for (i = 0; i < USER_KEYS.length; i++) {
       k = USER_KEYS[i]; v = A.store.get('u.' + id + '.' + k, null);
       if (v != null && typeof v === typeof u[k] && (v instanceof Array) === (u[k] instanceof Array)) u[k] = v;
-      else if (k === 'last' && v) u.last = v;
+      else if ((k === 'last' || k === 'open') && v) u[k] = v;
     }
     for (i = 0; i < t.length; i++) if (!u.hidden[t[i]] || typeof u.hidden[t[i]] !== 'object') u.hidden[t[i]] = {};
     u.allow = fixAllow(u.allow);
