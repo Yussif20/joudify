@@ -824,11 +824,15 @@ tests.remote = async () => {
   }));
   check('commands need pairing', (await post('/api/rpc', { m: 'hello' })).status === 401 && (await post('/api/rpc', { m: 'hello' }, 'x'.repeat(32))).status === 401
     && (await fetch(base + '/api/events?t=nope')).status === 401);
+  const ping = await (await fetch(base + '/api/ping?n=00112233445566778899aabbccddeeff')).json();
+  check('the Android app can find the PC without a token', ping.joudify === 1 && /^[0-9a-f]{64}$/.test(ping.proof) && !JSON.stringify(ping).includes('p@ss'));
   check('a wrong code is refused', (await post('/api/pair', { code: code === '000000' ? '000001' : '000000' })).status === 403);
   const paired = await post('/api/pair', { code });
   const tok = paired.body.token || '';
   check('the right code pairs the phone', paired.status === 200 && tok.length === 32);
   check('a code works once', (await post('/api/pair', { code })).status === 403);
+  check('and a paired phone can check it is the same PC', ping.proof === require('crypto').createHmac('sha256', tok).update('00112233445566778899aabbccddeeff').digest('hex')
+    && (await (await fetch(base + '/api/ping?n=zz')).json()).proof === '');
   const rpc = async (m, p) => (await post('/api/rpc', { m, p }, tok)).body;
 
   const hello = await rpc('hello');

@@ -5,3 +5,6 @@ test/hls/
 test/out/
 dist/
 dist-new*/
+android/sign/
+android/out/
+remote/*.apk

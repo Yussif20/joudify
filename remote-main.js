@@ -24,7 +24,8 @@ const STATIC = {
   '/remote.js': ['remote.js', 'text/javascript; charset=utf-8', PAGE_DIR],
   '/remote.css': ['remote.css', 'text/css; charset=utf-8', PAGE_DIR],
   '/icon.png': ['icon.png', 'image/png', path.join(__dirname, 'app')],
-  '/manifest.json': ['manifest.json', 'application/manifest+json', PAGE_DIR]
+  '/manifest.json': ['manifest.json', 'application/manifest+json', PAGE_DIR],
+  '/joudify-remote.apk': ['joudify-remote.apk', 'application/vnd.android.package-archive', PAGE_DIR]   // the Android app, if it was built (npm run apk)
 };
 const CSP = "default-src 'self'; img-src * data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
 
@@ -143,6 +144,16 @@ function handle(req, res) {
   }
   if (req.method === 'GET' && /^\/fonts\/[a-z0-9-]+\.woff2$/.test(p)) {
     return fs.readFile(path.join(FONT_DIR, path.basename(p)), (err, buf) => err ? send(res, 404, 'Not found', 'text/plain') : send(res, 200, buf, 'font/woff2'));
+  }
+
+  // The Android app looks for the PC with this. It tells nothing but "Joudify is here"; `proof`
+  // lets an already paired phone check it is the same PC before it hands over its token.
+  if (req.method === 'GET' && p === '/api/ping') {
+    const n = String(u.searchParams.get('n') || '');
+    return send(res, 200, { joudify: 1, proof: /^[0-9a-f]{16,64}$/.test(n) ? crypto.createHmac('sha256', cfg.token).update(n).digest('hex') : '' });
+  }
+  if (req.method === 'HEAD' && p === '/joudify-remote.apk') {
+    return fs.access(path.join(PAGE_DIR, 'joudify-remote.apk'), (err) => { res.writeHead(err ? 404 : 200, { 'Cache-Control': 'no-store' }); res.end(); });
   }
 
   if (req.method === 'POST' && p === '/api/pair') {

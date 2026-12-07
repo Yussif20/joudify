@@ -12,7 +12,8 @@
   var view = 'remote';
   var list = { type: '', cat: '*', q: '', sig: '', total: 0, items: [], loading: false, req: 0, done: false };
   var eps = { sig: '', items: [], seasons: [], season: '' };
-  var wasLost = false;
+  var APP = window.JoudifyApp || null;   /* set when this page runs inside the Android app (android/) */
+  var wasLost = false, lostFor = 0;
   var seeking = false, toastTimer = null, qTimer = null, typeTimer = null, navSig = '';
 
   function el(tag, cls, text) {
@@ -43,6 +44,7 @@
       token = m[1];
       try { localStorage.setItem(KEY, token); } catch (e) {}
       try { history.replaceState(null, '', location.pathname); } catch (e) { location.hash = ''; }
+      if (APP) APP.paired(token);
     } else {
       try { token = localStorage.getItem(KEY) || ''; } catch (e) { token = ''; }
     }
@@ -50,6 +52,7 @@
   function unpair(msg) {
     token = '';
     try { localStorage.removeItem(KEY); } catch (e) {}
+    if (APP) APP.forget();
     if (es) { es.close(); es = null; }
     connected = false;
     show($('app'), false); show($('eps'), false); show($('sheet'), false); show($('pair'), true);
@@ -65,6 +68,7 @@
         if (!r.token) { $('pairMsg').textContent = r.error || 'Wrong code'; return; }
         token = r.token;
         try { localStorage.setItem(KEY, token); } catch (e) {}
+        if (APP) APP.paired(token);
         $('code').value = '';
         start();
       })
@@ -169,6 +173,7 @@
   }
   function draw() {
     setStatus(); drawNav(); drawNow(); drawRemote(); markCurrent();
+    if (APP) APP.playing(!!(state && state.now && state.vol != null));
   }
   function markCurrent() {
     var k = state && state.now ? state.now.k : '';
@@ -430,14 +435,36 @@
 
   /* keep trying while the PC is off or Joudify is closed (a phone browser gives up after a while) */
   setInterval(function () {
-    if (token && !connected && !document.hidden && (!es || es.readyState !== 1)) listen();
+    if (connected || !token) { lostFor = 0; return; }
+    if (document.hidden) return;
+    if (!es || es.readyState !== 1) listen();
+    /* in the app: after 10 s let it look for the PC again (its address may have changed) */
+    if (APP && ++lostFor === 2) APP.lost();
   }, 5000);
+
+  /* called by the Android app: the phone's volume buttons and Back button */
+  window.joudifyVol = function (d) { if (state && state.now) cmd('ctl', { a: 'volBy', v: d }); };
+  window.joudifyBack = function () {
+    if (!$('sheet').classList.contains('hidden')) { show($('sheet'), false); return true; }
+    if (!$('eps').classList.contains('hidden')) { show($('eps'), false); return true; }
+    if (!$('app').classList.contains('hidden') && view !== 'remote') { setView('remote'); return true; }
+    return false;
+  };
 
   /* "Install": a page on the home network cannot install itself, so say how */
   var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
-  show($('addBtn'), !standalone);
+  var hasApk = false;
+  show($('addBtn'), !standalone && !APP);
+  if (!APP && /Android/.test(navigator.userAgent)) {
+    fetch('/joudify-remote.apk', { method: 'HEAD' }).then(function (r) { hasApk = r.ok; }).catch(function () {});
+  }
   $('addBtn').addEventListener('click', function () {
     var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    if (hasApk) {
+      sheet('Install the Joudify Remote app', [['Download the app', function () { location.href = '/joudify-remote.apk'; }]],
+        'The app opens even when the PC is off and finds the PC by itself.\n\n1. Tap Download, then open the downloaded file.\n2. Android asks to allow installing from this browser: allow it once.\n3. Tap Install, then open Joudify Remote.');
+      return;
+    }
     sheet('Put Joudify Remote on the home screen', [], ios
       ? '1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nIt then opens from its own icon, like an app.'
       : '1. Tap the \u22EE menu of the browser (top right).\n2. Tap "Add to Home screen" (or "Install app").\n3. Tap Add.\n\nIt then opens from its own icon, like an app, and connects by itself.');

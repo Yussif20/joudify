@@ -11,7 +11,8 @@
     "media": "node test/make-media.js",
     "tv": "node build/make-tv.js",
     "dist": "electron-builder --win nsis",
-    "dist:portable": "electron-builder --win portable"
+    "dist:portable": "electron-builder --win portable",
+    "apk": "node build/make-apk.js"
   },
   "devDependencies": {
     "acorn": "^8.19.0",
