@@ -84,7 +84,6 @@ list are a guide, not a lock.
 | | F1 or ? | show all keys |
 | | Ctrl+1 ... Ctrl+7 | jump to a section (also while watching) |
 | | / or Ctrl+F | search |
-| | L | lock keyboard and mouse (unlock only by clicking the lock icon) |
 | | P | switch profile (when there is more than one) |
 | Lists | F (or right-click) | favorite |
 | | H (on a category) | hide / un-hide |
@@ -131,9 +130,6 @@ See `..\lg-iptv\README.md` for installing it on the TV and the remote keys.
   quality version of the channel, a cable instead of Wi-Fi, or downloading the movie first will.
 
 Mouse: click to open, wheel to scroll, **Back** button at the top left (and in the player bar).
-**Lock** (top right, or in the player bar) blocks every key and click until you click the
-lock icon in the top right corner; the icon dims after 3 seconds and wakes when you move
-the mouse. Windows shortcuts such as Alt+F4 and Alt+Tab are not blocked.
  In the player, move the mouse for the control bar,
 click the bar to seek, wheel for volume, double-click for full screen.
 

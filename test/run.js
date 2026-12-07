@@ -233,7 +233,6 @@ tests.grid = async () => {
   const t = await launch(); await login(t);
   await t.keys('ArrowRight'); await t.pg.waitForSelector('#items .cell');
   check('movies show as a poster grid', await t.pg.locator('#items .cell').count() === 21);
-  check('PC keeps the Lock button', await t.pg.isVisible('#lockBtn'));
   await t.keys('ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown');
   check('2D navigation', (await t.text('#items .cell.sel')).includes('Movie 10'));
   await t.shot('grid');
@@ -584,13 +583,9 @@ tests.keys = async () => {
   // the control bar must fit a narrow window
   await t.app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.unmaximize(); w.setSize(700, 620); }); await sleep(500);
   await t.pg.mouse.move(200, 200); await t.pg.mouse.move(230, 230); await sleep(400);
-  check('Lock button is not cut off in a narrow window', await t.ev(() => { const r = document.querySelector('[data-a=lock]').getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight && r.width > 0; }));
+  check('control bar is not cut off in a narrow window', await t.ev(() => { const b = document.querySelectorAll('#ctl [data-a]'), r = b[b.length - 1].getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight && r.width > 0; }));
   await t.shot('narrow-bar');
-  await t.pg.click('[data-a=lock]');
-  check('lock icon fades', await t.pg.waitForFunction(() => document.getElementById('lockIcon').classList.contains('faded'), null, { timeout: 15000 }).then(() => true, () => false));
-  await t.pg.mouse.move(300, 300); await t.pg.mouse.move(340, 320);
-  check('moving the mouse shows the lock icon again', await t.pg.waitForFunction(() => !document.getElementById('lockIcon').classList.contains('faded'), null, { timeout: 3000 }).then(() => true, () => false));
-  await t.pg.click('#lockIcon'); await t.keys('Escape'); await t.pg.waitForSelector('#main:not(.hidden)');
+  await t.keys('Escape'); await t.pg.waitForSelector('#main:not(.hidden)');
   // live
   await t.keys('Control+1'); await sleep(200); await t.pg.click('#items .row >> nth=1'); await t.playing();
   await t.keys(' '); await sleep(200);
@@ -777,29 +772,16 @@ tests.lock = async () => {
   await t.pg.click('#backBtn'); await t.pg.waitForSelector('#items .cell');
   check('Back button leaves the episode list', true);
   await t.pg.click('#tabs .tab >> nth=0'); await t.pg.waitForSelector('#items .row');
-  await t.pg.click('#lockBtn');
-  check('lock icon appears', await t.pg.isVisible('#lockIcon'));
-  await t.keys('ArrowRight', 'ArrowRight', 'Enter', 'Escape', 'Escape', 'F11'); await sleep(400);
-  check('keys do nothing while locked', await t.ev(() => window.IPTV.ui.tab) === 0 && await t.pg.isVisible('#main') && !(await t.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen())));
-  await t.pg.mouse.click(700, 300); await t.pg.mouse.click(330, 30); await sleep(200);
-  check('clicks do nothing while locked', await t.ev(() => window.IPTV.ui.tab) === 0 && await t.pg.isVisible('#main'));
-  await t.shot('locked');
-  await t.pg.click('#lockIcon'); await sleep(200);
-  check('clicking the lock icon unlocks', !(await t.pg.isVisible('#lock')) && !(await t.ev(() => window.IPTV.locked)));
-  await t.pg.click('#items .row >> nth=1'); await t.pg.waitForSelector('#player:not(.hidden)'); await t.playing();
-  await t.pg.mouse.move(300, 300); await t.pg.mouse.move(310, 310); await sleep(350);
-  const title = await t.text('#osdTitle');
-  await t.pg.click('[data-a=lock]'); await sleep(4800);
-  await t.keys('Escape', 'ArrowUp', ' '); await t.pg.mouse.click(600, 300); await t.pg.mouse.wheel(0, 300); await sleep(300);
-  check('player stays put while locked', await t.pg.isVisible('#player') && await t.text('#osdTitle') === title && !(await t.pg.isVisible('#osd')));
-  // waits rather than sleeps: the real mouse passing over the window also wakes the icon
-  check('lock icon fades but stays clickable', await t.pg.waitForFunction(() => document.getElementById('lockIcon').classList.contains('faded'), null, { timeout: 15000 }).then(() => true, () => false));
-  await t.pg.click('#lockIcon'); await sleep(200);
+  check('no Lock button in the top bar', !(await t.pg.isVisible('#lockBtn')));
+  await t.keys('l'); await sleep(200);
+  check('L does not lock any more', !(await t.pg.isVisible('#lock')) && !(await t.ev(() => window.IPTV.locked)));
+  check('hints and key list do not mention Lock', !/lock/i.test(await t.text('#hint')) && await t.ev(() => !/lock/i.test(JSON.stringify(window.IPTV.plat.help))));
+  await t.pg.click('#items .row >> nth=1'); check('plays', await t.playing(0.5));
   await t.pg.mouse.move(400, 300); await t.pg.mouse.move(410, 310); await sleep(350);
+  check('no Lock button in the player bar', await t.ev(() => !document.querySelector('#ctl [data-a=lock]') && !!document.querySelector('#ctl [data-a=back]')));
   await t.pg.click('[data-a=back]'); await t.pg.waitForSelector('#main:not(.hidden)');
   check('player Back button returns to the list', true);
-  await t.keys('l'); check('L locks from the keyboard', await t.pg.isVisible('#lock'));
-  await t.keys('l'); check('L does not unlock', await t.pg.isVisible('#lock'));
+  check('no console errors', t.errors.length === 0);
   await t.close();
 };
 

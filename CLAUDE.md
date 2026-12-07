@@ -125,8 +125,7 @@ Packaging and installing (`ares-package`, `ares-install`) are described in `..\l
 the `K` codes (INFO 457 is mapped to `K.INFO`), labels without fav / hide / audio / subs / kid
 so the hints name the colour buttons (green marks an item for the kid profile in lists and is
 subtitles while watching), accounts in localStorage, `canHold: false`, no downloads / VLC /
-volume / full screen. Options behind platform flags: `hasLock: false` on the TV (no Lock
-button); on both, `gridCols` + `gridDefault` (PC 7, TV 5) (Settings > Posters per row: 7 is the
+volume / full screen. Options behind platform flags, on both: `gridCols` + `gridDefault` (PC 7, TV 5) (Settings > Posters per row: 7 is the
 default 3 rows, 6 / 5 / 4 show 2 rows, 3 shows 1; `V.userCols()`, CSS classes `c6`..`c3`, 72vh in all like the default 3 rows of 7) and
 `textSizes` (Settings > Text size: body classes `text1` / `text2`, font sizes only, heights fixed). `node test/run.js tv` builds it to a scratch folder and drives it in
 Electron (`IPTV_APP_DIR`, test mode only) with synthetic remote key codes. That proves the
@@ -139,7 +138,8 @@ things to check on the TV is in `..\lg-iptv\CLAUDE.md`.
   visibilitychange. `user.open` is the movie or episode on screen; `stopPlay` clears it, so if it
   is still set at start-up the app was closed (or the TV switched off) mid-video and
   `A.resumeOpen()` reopens it. On the TV, check that `visibilitychange` fires on power-off.
-- Lock (`A.setLock`, input.js): `#lock` overlay eats pointer events and the keydown handler
+- Lock is switched off on both platforms since December 2026 (`P.hasLock: false`; the owner
+  asked to remove it). The code is still there behind the flag. Lock (`A.setLock`, input.js): `#lock` overlay eats pointer events and the keydown handler
   returns early while `A.locked`. Only a click on `#lockIcon` unlocks.
 - Icon: `build/make-icon.ps1` draws `build/icon.png` (512) and `app/icon.png` (256).
   `build/after-sign.js` writes it into the .exe with rcedit (electron-builder skipped it).

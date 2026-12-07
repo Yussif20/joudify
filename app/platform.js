@@ -10,7 +10,7 @@
   var KEYMAP = {
     8: 'BACK', 70: 'YELLOW', 72: 'BLUE', 32: 'PAUSE', 77: 'MUTE',
     187: 'VOLUP', 107: 'VOLUP', 189: 'VOLDN', 109: 'VOLDN',
-    65: 'RED', 83: 'GREEN', 82: 'ASPECT', 86: 'EXT', 73: 'INFO', 76: 'LOCK', 75: 'KID', 80: 'PROF', 68: 'DL'
+    65: 'RED', 83: 'GREEN', 82: 'ASPECT', 86: 'EXT', 73: 'INFO', 75: 'KID', 80: 'PROF', 68: 'DL'
   };
 
   function names(list) {
@@ -92,7 +92,7 @@
     gridCols: [7, 6, 5, 4, 3],   /* Settings > Posters per row */
     gridDefault: 7,
     textSizes: true,             /* Settings > Text size */
-    hasLock: true,           /* Lock button: blocks keys and mouse until the lock icon is clicked */
+    hasLock: false,          /* the Lock button (blocks keys and mouse until its icon is clicked) is switched off */
     canHold: true,           /* playbackRate 0 holds the picture while the buffer refills */
     hasDownloads: !!(B && B.dl),   /* offline copies of movies and episodes */
     dl: B && B.dl,
@@ -100,7 +100,7 @@
     showPassword: false,
     canPickFile: !!window.FileReader,
     formats: ['m3u8', 'ts'], /* live engines this platform can try */
-    label: { fav: 'F', hide: 'H', page: 'PgUp / PgDn', back: 'Esc', ok: 'Enter', audio: 'A', subs: 'S', aspect: 'R', ext: 'V', info: 'I', lock: 'L', kid: 'K', dl: 'D' },
+    label: { fav: 'F', hide: 'H', page: 'PgUp / PgDn', back: 'Esc', ok: 'Enter', audio: 'A', subs: 'S', aspect: 'R', ext: 'V', info: 'I', kid: 'K', dl: 'D' },
     favHelp: 'Press F on any channel, movie or series to add it.',
     tabsHint: '  ·  <b>F11</b> full screen  ·  <b>F1</b> all keys',
 
@@ -115,7 +115,7 @@
     },
     help: [
       ['Everywhere', [['Arrows / Enter', 'move / open'], ['Esc or Backspace', 'back'], ['Ctrl+1 ... Ctrl+7', 'jump to a section'], ['/ or Ctrl+F', 'search'],
-        ['PgUp / PgDn, Home / End', 'page, first / last'], ['F11', 'full screen'], ['L', 'lock keyboard and mouse'], ['P', 'switch profile'], ['F1 or ?', 'this list']]],
+        ['PgUp / PgDn, Home / End', 'page, first / last'], ['F11', 'full screen'], ['P', 'switch profile'], ['F1 or ?', 'this list']]],
       ['Lists', [['F', 'favorite'], ['H (on a category)', 'hide / un-hide'], ['K', 'add to / remove from the kid profile'], ['D', 'download a movie or episode'],
         ['Del (Downloads)', 'delete a download'], ['0-9 (Live TV)', 'channel number']]],
       ['Watching a movie or episode', [['Space or Enter', 'pause / continue'], ['Left / Right', '30 seconds back / forward'], ['Shift + Left / Right', '10 seconds'],
