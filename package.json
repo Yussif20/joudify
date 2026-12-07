@@ -30,6 +30,8 @@
       "main.js",
       "preload.js",
       "dl-main.js",
+      "remote-main.js",
+      "remote/**/*",
       "app/**/*",
       "!app/config.js"
     ],
@@ -53,5 +55,8 @@
       "runAfterFinish": true
     },
     "afterSign": "build/after-sign.js"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
   }
 }

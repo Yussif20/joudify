@@ -15,5 +15,14 @@ contextBridge.exposeInMainWorld('pcBridge', {
     openFolder: () => ipcRenderer.invoke('dl-open-folder'),
     onChange: (cb) => ipcRenderer.on('dl-change', (e, s) => cb(s))
   },
+  remote: {
+    info: () => ipcRenderer.invoke('remote-info'),
+    set: (on) => ipcRenderer.invoke('remote-set', !!on),
+    reset: () => ipcRenderer.invoke('remote-reset'),
+    onInfo: (cb) => ipcRenderer.on('remote-info', (e, i) => cb(i)),
+    onCall: (cb) => ipcRenderer.on('remote-call', (e, c) => cb(c)),
+    reply: (id, result) => ipcRenderer.send('remote-reply', id, result),
+    state: (json) => ipcRenderer.send('remote-state', json)
+  },
   onFullscreen: (cb) => ipcRenderer.on('fullscreen', (e, on) => cb(!!on))
 });

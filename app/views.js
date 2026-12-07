@@ -76,6 +76,7 @@
     if (A.isXtream()) rows.push({ set: 'fmt', n: 'Live stream format', v: S.fmt === 'ts' ? 'MPEG-TS' : 'HLS' });
     rows.push({ set: 'reload', n: 'Reload channel lists from the server', v: '' });
     if (A.dlSettings) A.dlSettings(rows);
+    if (A.remoteSettings) A.remoteSettings(rows);
     rows.push({ set: 'accounts', n: 'Accounts and playlists', v: A.accounts.length + ' saved' });
     rows.push({ set: 'profiles', n: 'Profiles (add a kid profile, screen time)', v: A.profile.name });
     if (A.profiles.list.length > 1) rows.push({ set: 'switchProf', n: 'Switch profile', v: '' });

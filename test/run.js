@@ -798,6 +798,153 @@ tests.window = async () => {
   await t2.close();
 };
 
+tests.remote = async () => {
+  const PORT = 8791, base = 'http://127.0.0.1:' + PORT;
+  const t = await launch(null, { IPTV_REMOTE_PORT: String(PORT) }); await login(t);
+  const post = async (p, body, tok) => {
+    const r = await fetch(base + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { 'X-Token': tok } : {}), body: JSON.stringify(body) });
+    return { status: r.status, body: await r.json().catch(() => ({})) };
+  };
+  check('remote is off until switched on', await fetch(base + '/').then(() => false, () => true));
+  await t.tab('settings'); await openRow(t, 'Phone remote');
+  await t.pg.waitForSelector('#remoteBox .rcode');
+  const code = (await t.text('#remoteBox .rcode')).replace(/[^0-9]/g, '');
+  check('pairing box shows a QR code, the address and a 6-digit code', code.length === 6 && await t.pg.locator('#remoteBox .rqr img').count() === 1 && (await t.text('#remoteBox .raddr')).includes(':' + PORT));
+  await t.shot('remote-pair');
+  await t.keys('Escape'); await sleep(150);
+  check('Back closes only the pairing box', !(await t.pg.isVisible('#remoteBox')) && await t.ev(() => window.IPTV.ui.zone === 'items' && window.IPTV.V.viewItems().some((r) => r.n.indexOf('Connect a phone') === 0)));
+
+  const page = await fetch(base + '/');
+  check('phone page is served with a strict CSP', page.status === 200 && (await page.text()).includes('Joudify Remote') && /script-src 'self'/.test(page.headers.get('content-security-policy') || ''));
+  check('page script, style, icon and font are served', (await Promise.all(['/remote.js', '/remote.css', '/icon.png', '/manifest.json', '/fonts/outfit-latin.woff2'].map((p) => fetch(base + p).then((r) => r.status)))).every((x) => x === 200));
+  check('other files are not served', (await Promise.all(['/main.js', '/app/config.js', '/fonts/..%2fconfig.js', '/remote.json'].map((p) => fetch(base + p).then((r) => r.status)))).every((x) => x === 404));
+  check('a request with a foreign Host header is dropped', await new Promise((res) => {
+    const rq = require('http').get({ host: '127.0.0.1', port: PORT, path: '/', headers: { Host: 'evil.example' } }, () => res(false));
+    rq.on('error', () => res(true));
+  }));
+  check('commands need pairing', (await post('/api/rpc', { m: 'hello' })).status === 401 && (await post('/api/rpc', { m: 'hello' }, 'x'.repeat(32))).status === 401
+    && (await fetch(base + '/api/events?t=nope')).status === 401);
+  check('a wrong code is refused', (await post('/api/pair', { code: code === '000000' ? '000001' : '000000' })).status === 403);
+  const paired = await post('/api/pair', { code });
+  const tok = paired.body.token || '';
+  check('the right code pairs the phone', paired.status === 200 && tok.length === 32);
+  check('a code works once', (await post('/api/pair', { code })).status === 403);
+  const rpc = async (m, p) => (await post('/api/rpc', { m, p }, tok)).body;
+
+  const hello = await rpc('hello');
+  check('hello lists the sections', hello.ok === 1 && hello.types.join() === 'live,vod,series,fav,recent');
+  const cats = await rpc('cats', { type: 'live' });
+  check('categories', cats.cats.length > 1 && cats.cats[0].id === '*');
+  const live = await rpc('list', { type: 'live', cat: '*', offset: 0, limit: 10 });
+  check('live list in pages', live.items.length === 10 && live.total > 10 && live.items[0].t === 'live');
+  const found = await rpc('list', { type: 'live', q: 'channel 3' });
+  check('search in a list', found.total > 0 && found.items.every((x) => /channel 3/i.test(x.n)));
+  const vod = await rpc('list', { type: 'vod' });
+  const all = JSON.stringify([hello, cats, live, vod]);
+  check('nothing sent to the phone holds the login or a stream address', !all.includes('p@ss') && !all.includes('/live/') && !all.includes('/movie/') && !all.includes('m3u8') && !/"(url|u|x|c)":/.test(all) && !/"id":"?[0-9]/.test(JSON.stringify([live, vod])));
+
+  check('play a channel from the phone', (await rpc('play', { sig: live.sig, idx: 2, k: live.items[2].k })).ok === 1 && await t.playing(0.3)
+    && (await t.text('#osdTitle')).includes(live.items[2].n));
+  const ev = await fetch(base + '/api/events?t=' + tok);
+  const reader = ev.body.getReader(); let buf = '';
+  for (let i = 0; i < 20 && !/data: .*"now"/.test(buf); i++) buf += Buffer.from((await reader.read()).value || []).toString();
+  const st = JSON.parse((/data: (.*"now".*)/.exec(buf) || [0, '{}'])[1]);
+  check('the phone is told what is playing', st.screen === 'player' && st.now && st.now.n === live.items[2].n && st.now.live === 1 && !JSON.stringify(st).includes('p@ss'));
+  await sleep(300);
+  check('connected phones are counted', await t.ev(() => new Promise((r) => window.pcBridge.remote.info().then((i) => r(i.phones)))) === 1);
+  await reader.cancel();
+  await rpc('ctl', { a: 'next' }); await sleep(300);
+  check('next channel', (await t.text('#osdTitle')).includes(live.items[3].n));
+  await t.playing(0.3);
+  await rpc('ctl', { a: 'toggle' }); await sleep(300);
+  check('pause', await t.ev(() => document.getElementById('video').paused || window.IPTV.player.livePaused));
+  await rpc('ctl', { a: 'vol', v: 0.3 });
+  check('volume', await t.ev(() => Math.abs(window.IPTV.settings.vol - 0.3) < 0.01));
+  check('stop', (await rpc('ctl', { a: 'stop' })).ok === 1 && await t.ev(() => window.IPTV.ui.screen === 'main'));
+  check('playback commands say when nothing is playing', !!(await rpc('ctl', { a: 'toggle' })).error);
+
+  await t.tab('live');
+  await rpc('key', { name: 'down' }); await sleep(150);
+  check('arrow keys from the phone', await t.ev(() => window.IPTV.ui.zone !== 'tabs'));
+  await rpc('key', { name: 'back' }); await sleep(150);
+  check('back from the phone', await t.ev(() => window.IPTV.ui.zone === 'tabs'));
+  check('unknown keys and requests are refused', !!(await rpc('key', { name: 'f5' })).error && !!(await rpc('eval', { code: '1' })).error);
+  check('typing needs a text box on the PC', !!(await rpc('text', { value: 'x' })).error);
+  await t.keys('ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'Enter'); await sleep(200);
+  check('typing from the phone', (await rpc('text', { value: 'channel 1' })).ok === 1 && await t.pg.inputValue('#q') === 'channel 1');
+  await sleep(900);
+  check('and the PC searches', await t.pg.locator('#items .cell').count() > 0);
+
+  const m = vod.items[0];
+  check('movie from the start', (await rpc('play', { sig: vod.sig, idx: 0, k: m.k, fromStart: true })).ok === 1 && await t.playing(0.3));
+  await rpc('ctl', { a: 'seek', v: 20 }); await sleep(500);
+  check('seek from the phone', await t.ev(() => document.getElementById('video').currentTime > 15));
+  await rpc('ctl', { a: 'stop' });
+  const ser = await rpc('list', { type: 'series' });
+  const epl = await rpc('episodes', { sig: ser.sig, idx: 0, k: ser.items[0].k });
+  check('episodes of a series', epl.items.length > 0 && epl.seasons.length > 0 && epl.items[0].t === 'episode' && !JSON.stringify(epl).includes('p@ss'));
+  check('a series itself cannot be played', !!(await rpc('play', { sig: ser.sig, idx: 0, k: ser.items[0].k })).error);
+  check('favorite from the phone', (await rpc('fav', { sig: live.sig, idx: 0, k: live.items[0].k })).f === 1 && await t.ev(() => window.IPTV.user.favs.length === 1));
+  check('a stale list is refused, not guessed', !!(await rpc('play', { sig: 'nope', idx: 0, k: live.items[0].k })).error);
+
+  /* the real page, in a phone-sized window */
+  await t.app.evaluate(({ BrowserWindow }, url) => { const w = new BrowserWindow({ width: 400, height: 820, webPreferences: { partition: 'phone' } }); w.loadURL(url); }, base + '/#t=' + tok);
+  let ph = null;
+  for (let i = 0; i < 40 && !ph; i++) { ph = t.app.windows().find((w) => w.url().indexOf(base) === 0); if (!ph) await sleep(150); }
+  const pherr = []; ph.on('pageerror', (e) => pherr.push(e.message)); ph.on('console', (x) => { if (x.type() === 'error') pherr.push(x.text()); });
+  await ph.waitForSelector('#nav button >> nth=1');
+  check('phone page opens paired from the QR link and hides the token', await ph.isVisible('#pad') && !ph.url().includes(tok) && (await ph.innerText('#nav')).includes('Movies'));
+  await ph.screenshot({ path: path.join(__dirname, 'out', 'phone-remote.png') });
+  await ph.click('#nav button[data-view=live]'); await ph.waitForSelector('#items .row');
+  check('phone lists channels with categories', await ph.locator('#items .row').count() >= 20 && await ph.locator('#cat option').count() > 1);
+  await ph.screenshot({ path: path.join(__dirname, 'out', 'phone-live.png') });
+  await ph.click('#items .row >> nth=5 >> .nm');
+  await t.pg.waitForFunction(() => document.getElementById('osdTitle').textContent.indexOf('Channel 6') >= 0, null, { timeout: 8000 }).catch(() => {});
+  check('tapping a channel plays it on the PC', await t.playing(0.3) && (await t.text('#osdTitle')).includes('Channel 6'));
+  await ph.waitForSelector('#now:not(.hidden)');
+  check('phone shows what is playing', (await ph.innerText('#nowTitle')).includes('Channel 6') && await ph.locator('#items .row.cur').count() === 1);
+  await ph.click('#bNext'); await sleep(400);
+  check('CH+ on the phone', (await t.text('#osdTitle')).includes('Channel 7'));
+  await ph.click('#nowStop'); await ph.waitForSelector('#now.hidden', { state: 'attached' });
+  await ph.click('#nav button[data-view=vod]'); await ph.waitForSelector('#items .cell');
+  await ph.screenshot({ path: path.join(__dirname, 'out', 'phone-movies.png') });
+  await ph.click('#items .cell >> nth=0'); await ph.waitForSelector('#sheet:not(.hidden)');
+  await ph.click('#sheetBtns button >> nth=0');
+  check('movie from the phone page', await t.playing(0.3));
+  await ph.waitForSelector('#nowSeek:not(.hidden)');
+  await ph.screenshot({ path: path.join(__dirname, 'out', 'phone-playing.png') });
+  await ph.click('#bPlay'); await sleep(400);
+  check('pause button on the phone', await t.ev(() => document.getElementById('video').paused));
+  await ph.click('#nowStop'); await sleep(300);
+  await ph.click('#nav button[data-view=series]'); await ph.waitForSelector('#items .cell');
+  await ph.click('#items .cell >> nth=0'); await ph.waitForSelector('#epsList .row');
+  check('series opens its episodes on the phone', await ph.locator('#epsList .row').count() > 0);
+  await ph.click('#epsList .row >> nth=0');
+  check('episode from the phone page', await t.playing(0.3));
+  await ph.click('#epsBack'); await ph.click('#nowStop'); await sleep(300);
+  await ph.click('#nav button[data-view=remote]');
+  await t.tab('live');
+  await ph.click('#pad .p-down'); await sleep(250);
+  check('pad on the phone moves the PC', await t.ev(() => window.IPTV.ui.zone !== 'tabs'));
+  check('no errors on the phone page', pherr.length === 0);
+  if (pherr.length) console.log('  ' + pherr.join(' | '));
+
+  /* disconnect all phones */
+  await t.tab('settings'); await openRow(t, 'Disconnect all phones'); await t.keys('Enter'); await sleep(400);
+  check('disconnect all phones makes the old pairing useless', (await post('/api/rpc', { m: 'hello' }, tok)).status === 401);
+  await ph.waitForSelector('#pair:not(.hidden)', { timeout: 15000 }).catch(() => {});
+  check('and the phone page asks for the code again', await ph.isVisible('#code'));
+  await ph.screenshot({ path: path.join(__dirname, 'out', 'phone-pair.png') });
+  check('no console errors', t.errors.length === 0);
+  if (t.errors.length) console.log('  ' + t.errors.join(' | '));
+  await t.close();
+  const t2 = await launch(t.dir, { IPTV_REMOTE_PORT: String(PORT) }); await t2.pg.waitForSelector('#main:not(.hidden), #player:not(.hidden)'); await sleep(500);
+  check('remote is still on after a restart', await fetch(base + '/').then((r) => r.status === 200, () => false));
+  await t2.tab('settings'); await openRow(t2, 'Phone remote'); await sleep(300);
+  check('and switches off', await fetch(base + '/').then(() => false, () => true));
+  await t2.close();
+};
+
 tests.migrate = async () => {
   const t = await launch(); await t.pg.waitForSelector('#login:not(.hidden)');
   await t.ev((srv) => {     // what the previous version of the app left behind

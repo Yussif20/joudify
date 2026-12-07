@@ -1,0 +1,427 @@
+/* Joudify phone remote: the page a phone opens from the PC (served by remote-main.js).
+   It talks to the PC only: POST /api/rpc (commands), GET /api/events (what is on screen).
+   It never gets a stream address or a login, only names, pictures and item keys. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'joudify.remote.token';
+  var LABELS = { remote: 'Remote', live: 'Live', vod: 'Movies', series: 'Series', fav: 'Favs', recent: 'Recent', kid: 'My shows' };
+  var PAGE = 60;
+
+  var token = '', es = null, state = null, connected = false;
+  var view = 'remote';
+  var list = { type: '', cat: '*', q: '', sig: '', total: 0, items: [], loading: false, req: 0, done: false };
+  var eps = { sig: '', items: [], seasons: [], season: '' };
+  var seeking = false, toastTimer = null, qTimer = null, typeTimer = null, navSig = '';
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function show(e, on) { e.classList.toggle('hidden', !on); }
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg; show(t, true);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { show(t, false); }, 2600);
+  }
+  function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
+  function clock(s) {
+    s = Math.max(0, s | 0);
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x;
+  }
+  function bg(node, url) { node.style.backgroundImage = url ? 'url("' + String(url).replace(/["\\\n]/g, '') + '")' : ''; }
+
+  /* ---------- pairing ---------- */
+  function readToken() {
+    var m = /[#&]t=([0-9a-f]{32})/.exec(location.hash || '');
+    if (m) {
+      token = m[1];
+      try { localStorage.setItem(KEY, token); } catch (e) {}
+      try { history.replaceState(null, '', location.pathname); } catch (e) { location.hash = ''; }
+    } else {
+      try { token = localStorage.getItem(KEY) || ''; } catch (e) { token = ''; }
+    }
+  }
+  function unpair(msg) {
+    token = '';
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    if (es) { es.close(); es = null; }
+    connected = false;
+    show($('app'), false); show($('eps'), false); show($('sheet'), false); show($('pair'), true);
+    $('pairMsg').textContent = msg || '';
+  }
+  function pair() {
+    var code = $('code').value.replace(/\D/g, '');
+    if (code.length !== 6) { $('pairMsg').textContent = 'The code has 6 digits'; return; }
+    $('pairMsg').textContent = '';
+    fetch('/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.token) { $('pairMsg').textContent = r.error || 'Wrong code'; return; }
+        token = r.token;
+        try { localStorage.setItem(KEY, token); } catch (e) {}
+        $('code').value = '';
+        start();
+      })
+      .catch(function () { $('pairMsg').textContent = 'Cannot reach the PC. Is Joudify open?'; });
+  }
+
+  /* ---------- talking to the PC ---------- */
+  function rpc(m, p) {
+    return fetch('/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': token }, body: JSON.stringify({ m: m, p: p || {} }) })
+      .then(function (r) {
+        if (r.status === 401) { unpair('This phone was disconnected. Type the new code.'); throw new Error('unpaired'); }
+        return r.json();
+      });
+  }
+  /* a command whose only answer is "ok" or an error to show */
+  function cmd(m, p) {
+    return rpc(m, p).then(function (r) { if (r && r.error) toast(r.error); return r; })
+      .catch(function (e) { if (e.message !== 'unpaired') toast('Cannot reach the PC'); return { error: 1 }; });
+  }
+  function setStatus() {
+    var s = $('status');
+    s.className = 'status ' + (connected ? 'on' : 'off');
+    s.textContent = connected ? (state && state.profile ? state.profile : 'Connected') : 'Not connected';
+  }
+  function listen() {
+    if (es) es.close();
+    es = new EventSource('/api/events?t=' + token);
+    es.onopen = function () { connected = true; setStatus(); };
+    es.onmessage = function (e) {
+      try { state = JSON.parse(e.data); } catch (er) { return; }
+      connected = true; draw();
+    };
+    es.onerror = function () {
+      connected = false; setStatus();
+      /* was it the token? (the event stream cannot tell us) */
+      if (token) rpc('hello').catch(function () {});
+    };
+  }
+  function start() {
+    show($('pair'), false); show($('app'), true);
+    listen();
+    rpc('hello').then(function (r) {
+      if (!state && r && r.types) { state = { types: r.types, kid: r.kid ? 1 : 0, profile: r.profile, screen: '' }; draw(); }
+    }).catch(function () {});
+  }
+
+  /* ---------- drawing the state ---------- */
+  function drawNav() {
+    var types = ['remote'].concat(state && state.types ? state.types : []), sig = types.join(','), nav = $('nav');
+    if (types.indexOf(view) < 0) setView('remote');
+    if (sig !== navSig) {
+      navSig = sig; nav.textContent = '';
+      types.forEach(function (t) {
+        var b = el('button', '', LABELS[t] || t);
+        b.setAttribute('data-view', t);
+        nav.appendChild(b);
+      });
+    }
+    Array.prototype.forEach.call(nav.children, function (b) { b.classList.toggle('on', b.getAttribute('data-view') === view); });
+  }
+  function drawNow() {
+    var n = state && state.now, sub;
+    show($('now'), !!n);
+    if (!n) return;
+    $('nowTitle').textContent = n.n;
+    sub = n.failed ? 'Could not play' : !n.started ? 'Starting...' : n.paused ? 'Paused' : n.live ? 'Live' : 'Playing';
+    if (n.st) sub = n.st + '  ·  ' + sub;
+    $('nowSub').textContent = sub;
+    bg($('nowImg'), n.i);
+    $('bPlay').textContent = n.paused ? '▶' : '❚❚';
+    $('bPrev').textContent = n.live ? 'CH−' : '−30';
+    $('bNext').textContent = n.live ? 'CH+' : '+30';
+    $('bPrev').setAttribute('aria-label', n.live ? 'Previous channel' : 'Back 30 seconds');
+    $('bNext').setAttribute('aria-label', n.live ? 'Next channel' : 'Forward 30 seconds');
+    show($('nowSeek'), !n.live && n.dur > 0);
+    if (!n.live && n.dur > 0 && !seeking) {
+      $('seek').value = Math.round(n.pos / n.dur * 1000);
+      $('nowPos').textContent = clock(n.pos); $('nowDur').textContent = clock(n.dur);
+    }
+  }
+  function drawRemote() {
+    var s = state || {}, hint = '', inp = s.input, box = $('typeIn');
+    if (s.screen === 'login') hint = 'Sign in on the PC';
+    else if (s.screen === 'profiles') hint = 'Who is watching? Choose with the arrows and OK';
+    else if (s.screen === 'timeup') hint = 'Screen time is over for today';
+    else if (s.screen === 'player') hint = 'Now playing';
+    else if (s.tab) hint = s.tab;
+    $('hint').textContent = hint;
+    show($('volRow'), s.vol != null);
+    if (s.vol != null) $('bMute').textContent = s.muted ? 'Unmute' : 'Mute (' + s.vol + '%)';
+    show($('typeForm'), !!inp);
+    if (inp) {
+      $('typeLabel').textContent = 'Type on the PC' + (inp.ph ? ': ' + inp.ph : '');
+      box.type = inp.secret ? 'password' : 'text';
+      if (document.activeElement !== box && !inp.secret) box.value = inp.v;
+    }
+  }
+  function draw() {
+    setStatus(); drawNav(); drawNow(); drawRemote(); markCurrent();
+  }
+  function markCurrent() {
+    var k = state && state.now ? state.now.k : '';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (n) {
+      n.classList.toggle('cur', !!k && n.getAttribute('data-k') === k);
+    });
+  }
+
+  /* ---------- views ---------- */
+  function setView(v) {
+    view = v;
+    show($('vRemote'), v === 'remote'); show($('vList'), v !== 'remote');
+    drawNav();
+    if (v !== 'remote') openList(v);
+  }
+  function openList(type) {
+    var sel = $('cat');
+    list.type = type; list.cat = '*'; list.q = ''; $('q').value = '';
+    sel.textContent = ''; show(sel, false);
+    $('items').textContent = ''; $('count').textContent = '';
+    load(true);
+    if (type === 'live' || type === 'vod' || type === 'series' || type === 'fav') {
+      rpc('cats', { type: type }).then(function (r) {
+        if (list.type !== type || !r.cats || r.cats.length < 2) return;
+        r.cats.forEach(function (c) { var o = el('option', '', c.name); o.value = c.id; sel.appendChild(o); });
+        show(sel, true);
+      }).catch(function () {});
+    }
+  }
+  function isGrid() { return list.type === 'vod' || list.type === 'series' || list.type === 'kid'; }
+  function load(fresh) {
+    var req, off;
+    if (fresh) { list.items = []; list.done = false; list.sig = ''; list.loading = false; $('items').textContent = ''; document.querySelector('main').scrollTop = 0; }
+    if (list.loading || list.done) return;
+    list.loading = true; req = ++list.req; off = list.items.length;
+    $('more').textContent = 'Loading...';
+    rpc('list', { type: list.type, cat: list.cat, q: list.q, offset: off, limit: PAGE }).then(function (r) {
+      if (req !== list.req) return;
+      list.loading = false;
+      if (r.error) { $('more').textContent = r.error; list.done = true; return; }
+      if (list.sig && r.sig !== list.sig) { load(true); return; }   /* the list changed on the PC */
+      list.sig = r.sig; list.total = r.total;
+      $('items').className = isGrid() ? 'grid' : '';
+      r.items.forEach(function (it, i) { $('items').appendChild(isGrid() ? cell(it, off + i) : row(it, off + i, list)); });
+      list.items = list.items.concat(r.items);
+      list.done = list.items.length >= r.total || !r.items.length;
+      $('count').textContent = r.total + (r.total === 1 ? ' item' : ' items');
+      $('more').textContent = '';
+      if (!r.total) $('items').appendChild(el('div', 'empty', list.q ? 'Nothing found' : 'Nothing here yet'));
+      markCurrent();
+      if (!list.done && nearEnd()) load(false);
+    }).catch(function (e) {
+      if (req !== list.req) return;
+      list.loading = false;
+      $('more').textContent = e.message === 'unpaired' ? '' : 'Cannot reach the PC';
+    });
+  }
+  function nearEnd() { var m = document.querySelector('main'); return m.scrollHeight - m.scrollTop - m.clientHeight < 600; }
+
+  var TYPE_NAME = { live: 'Live TV', vod: 'Movie', series: 'Series', episode: 'Episode' };
+  function row(it, idx, from) {
+    var r = el('div', 'row'), logo = el('div', 'logo'), txt = el('div', 'nm'), star;
+    r.setAttribute('data-k', it.k); r.setAttribute('data-idx', idx); r.setAttribute('role', 'button'); r.tabIndex = 0;
+    bg(logo, it.i);
+    txt.setAttribute('dir', 'auto'); txt.textContent = it.n;
+    if (from === list && (list.type === 'fav' || list.type === 'recent')) {
+      txt.textContent = '';
+      txt.appendChild(el('div', '', it.n));
+      txt.appendChild(el('div', 'sub', (it.st ? it.st + '  ·  ' : '') + (TYPE_NAME[it.t] || '')));
+    }
+    if (from === eps && it.p) { txt.textContent = ''; txt.appendChild(el('div', '', it.n)); txt.appendChild(el('div', 'sub', 'Watched to ' + clock(it.p))); }
+    r.appendChild(logo); r.appendChild(txt);
+    if (from === list && it.t !== 'episode' && !(state && state.kid)) {
+      star = el('button', 'star' + (it.f ? ' on' : ''), '★');
+      star.setAttribute('aria-label', 'Favorite');
+      r.appendChild(star);
+    }
+    if (from === eps) r.removeChild(logo);
+    return r;
+  }
+  function cell(it, idx) {
+    var c = el('div', 'cell'), ph = el('div', 'ph', it.n), img;
+    c.setAttribute('data-k', it.k); c.setAttribute('data-idx', idx); c.setAttribute('role', 'button'); c.tabIndex = 0;
+    ph.setAttribute('dir', 'auto');
+    if (it.i) {
+      img = el('img'); img.loading = 'lazy'; img.decoding = 'async'; img.alt = ''; img.referrerPolicy = 'no-referrer';
+      img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); };
+      img.src = it.i; ph.appendChild(img);
+    }
+    if (it.r && +it.r > 0) ph.appendChild(el('span', 'rate', '★ ' + (Math.round(+it.r * 10) / 10)));
+    if (it.p) ph.appendChild(el('span', 'res'));
+    c.appendChild(ph);
+    c.appendChild(el('div', 'ct', it.n)).setAttribute('dir', 'auto');
+    return c;
+  }
+
+  function play(from, idx, fromStart) {
+    var it = from.items[idx];
+    buzz();
+    cmd('play', { sig: from.sig, idx: idx, k: it.k, fromStart: !!fromStart }).then(function (r) {
+      if (r && r.ok) toast('Playing on the PC: ' + it.n);
+    });
+  }
+  function toggleFav(idx, node) {
+    var it = list.items[idx];
+    cmd('fav', { sig: list.sig, idx: idx, k: it.k }).then(function (r) {
+      if (!r || r.error) return;
+      it.f = r.f;
+      if (node) node.classList.toggle('on', !!r.f);
+      if (list.type === 'fav') load(true);
+    });
+  }
+  function sheet(title, buttons) {
+    var box = $('sheetBtns');
+    $('sheetTitle').textContent = title; box.textContent = '';
+    buttons.forEach(function (b, i) {
+      var btn = el('button', i === 0 ? 'primary' : '', b[0]);
+      btn.addEventListener('click', function () { show($('sheet'), false); b[1](); });
+      box.appendChild(btn);
+    });
+    box.appendChild(el('button', '', 'Cancel')).addEventListener('click', function () { show($('sheet'), false); });
+    show($('sheet'), true);
+  }
+  function openItem(idx) {
+    var it = list.items[idx], btns = [];
+    if (!it) return;
+    if (it.t === 'series') return openSeries(idx);
+    if (it.t === 'live') return play(list, idx);
+    if (it.p) { btns.push(['Resume from ' + clock(it.p), function () { play(list, idx); }]); btns.push(['Play from the start', function () { play(list, idx, true); }]); }
+    else btns.push(['Play on the PC', function () { play(list, idx); }]);
+    if (!(state && state.kid) && isGrid()) btns.push([it.f ? 'Remove from favorites' : 'Add to favorites', function () { toggleFav(idx); }]);
+    sheet(it.n, btns);
+  }
+  function openSeries(idx) {
+    var it = list.items[idx];
+    $('epsTitle').textContent = it.n; $('seasons').textContent = ''; $('epsList').textContent = '';
+    $('epsList').appendChild(el('div', 'empty', 'Loading...'));
+    show($('eps'), true);
+    rpc('episodes', { sig: list.sig, idx: idx, k: it.k }).then(function (r) {
+      if (r.error) { $('epsList').textContent = ''; $('epsList').appendChild(el('div', 'empty', r.error)); return; }
+      eps.sig = r.sig; eps.items = r.items; eps.seasons = r.seasons || [];
+      eps.season = eps.seasons.length ? String(eps.seasons[0]) : '';
+      eps.seasons.forEach(function (s) {
+        var b = el('button', '', 'Season ' + s);
+        b.setAttribute('data-season', s);
+        $('seasons').appendChild(b);
+      });
+      show($('seasons'), eps.seasons.length > 1);
+      drawEps();
+    }).catch(function () { $('epsList').textContent = ''; $('epsList').appendChild(el('div', 'empty', 'Cannot reach the PC')); });
+  }
+  function drawEps() {
+    var box = $('epsList'), n = 0;
+    box.textContent = '';
+    Array.prototype.forEach.call($('seasons').children, function (b) { b.classList.toggle('on', b.getAttribute('data-season') === eps.season); });
+    eps.items.forEach(function (it, i) {
+      if (eps.season && String(it.se) !== eps.season) return;
+      box.appendChild(row(it, i, eps)); n++;
+    });
+    if (!n) box.appendChild(el('div', 'empty', 'No episodes'));
+    markCurrent();
+  }
+
+  /* ---------- events ---------- */
+  function hit(e, sel) { return e.target.closest ? e.target.closest(sel) : null; }
+
+  $('pairGo').addEventListener('click', pair);
+  $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') pair(); });
+
+  $('nav').addEventListener('click', function (e) {
+    var b = hit(e, 'button');
+    if (b) setView(b.getAttribute('data-view'));
+  });
+
+  /* pad and key buttons: a held arrow repeats */
+  var holdTimer = null;
+  function stopHold() { clearTimeout(holdTimer); holdTimer = null; }
+  function sendKey(name) { buzz(); cmd('key', { name: name }); }
+  $('vRemote').addEventListener('pointerdown', function (e) {
+    var b = hit(e, 'button[data-key]'), name, repeat;
+    if (!b) return;
+    name = b.getAttribute('data-key');
+    b.setAttribute('data-down', '1');
+    sendKey(name);
+    stopHold();
+    if (/^(up|down|left|right|pgup|pgdn)$/.test(name)) {
+      repeat = function () { sendKey(name); holdTimer = setTimeout(repeat, 140); };
+      holdTimer = setTimeout(repeat, 450);
+    }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { $('vRemote').addEventListener(n, stopHold, true); });
+  window.addEventListener('blur', stopHold);
+  $('vRemote').addEventListener('contextmenu', function (e) { if (hit(e, 'button')) e.preventDefault(); });
+  $('vRemote').addEventListener('click', function (e) {
+    var k = hit(e, 'button[data-key]'), c = hit(e, 'button[data-ctl]');
+    /* keyboard / assistive "click" (no pointerdown came first) */
+    if (k) { if (k.getAttribute('data-down')) k.removeAttribute('data-down'); else sendKey(k.getAttribute('data-key')); }
+    if (c) { buzz(); cmd('ctl', { a: c.getAttribute('data-ctl'), v: c.getAttribute('data-v') }); }
+  });
+
+  $('typeForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    clearTimeout(typeTimer);
+    cmd('text', { value: $('typeIn').value, enter: true }).then(function (r) { if (r && r.ok) $('typeIn').blur(); });
+  });
+  $('typeIn').addEventListener('input', function () {
+    clearTimeout(typeTimer);
+    typeTimer = setTimeout(function () { rpc('text', { value: $('typeIn').value }).catch(function () {}); }, 250);
+  });
+
+  $('bPlay').addEventListener('click', function () { buzz(); cmd('ctl', { a: 'toggle' }); });
+  $('nowStop').addEventListener('click', function () { buzz(); cmd('ctl', { a: 'stop' }); });
+  $('bPrev').addEventListener('click', function () { var n = state && state.now; buzz(); if (n) cmd('ctl', n.live ? { a: 'prev' } : { a: 'seek', v: -30 }); });
+  $('bNext').addEventListener('click', function () { var n = state && state.now; buzz(); if (n) cmd('ctl', n.live ? { a: 'next' } : { a: 'seek', v: 30 }); });
+  $('seek').addEventListener('input', function () {
+    var n = state && state.now;
+    seeking = true;
+    if (n && n.dur) $('nowPos').textContent = clock($('seek').value / 1000 * n.dur);
+  });
+  $('seek').addEventListener('change', function () {
+    cmd('ctl', { a: 'seekTo', v: $('seek').value / 1000 }).then(function () { setTimeout(function () { seeking = false; }, 1200); });
+  });
+
+  $('cat').addEventListener('change', function () { list.cat = $('cat').value; load(true); });
+  $('q').addEventListener('input', function () {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(function () { list.q = $('q').value.trim(); load(true); }, 300);
+  });
+  document.querySelector('main').addEventListener('scroll', function () { if (view !== 'remote' && nearEnd()) load(false); }, { passive: true });
+
+  function itemClick(e) {
+    var star = hit(e, '.star'), node = hit(e, '[data-idx]'), idx;
+    if (!node) return;
+    idx = +node.getAttribute('data-idx');
+    if (star) { buzz(); toggleFav(idx, star); return; }
+    openItem(idx);
+  }
+  $('items').addEventListener('click', itemClick);
+  $('items').addEventListener('keydown', function (e) { if (e.key === 'Enter') itemClick(e); });
+
+  $('epsBack').addEventListener('click', function () { show($('eps'), false); });
+  $('seasons').addEventListener('click', function (e) {
+    var b = hit(e, 'button');
+    if (b) { eps.season = b.getAttribute('data-season'); drawEps(); }
+  });
+  $('epsList').addEventListener('click', function (e) {
+    var node = hit(e, '[data-idx]'), idx, it;
+    if (!node) return;
+    idx = +node.getAttribute('data-idx'); it = eps.items[idx];
+    if (it.p) sheet(it.n, [['Resume from ' + clock(it.p), function () { play(eps, idx); }], ['Play from the start', function () { play(eps, idx, true); }]]);
+    else play(eps, idx);
+  });
+  $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) show($('sheet'), false); });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && token && (!es || es.readyState === 2)) listen();
+  });
+
+  /* ---------- go ---------- */
+  readToken();
+  if (token) start(); else unpair('');
+})();

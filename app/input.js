@@ -159,6 +159,7 @@
       return;
     } else if (row.set === 'switchProf') { A.showProfiles(); return; }
     else if (A.dlSetting && A.dlSetting(row)) { /* handled by downloads.js */ }
+    else if (A.remoteSetting && A.remoteSetting(row)) { return; /* handled by remote.js */ }
     else return;
     A.saveSettings();
     V.rebuild('settings', false);
@@ -430,6 +431,7 @@
       return;
     }
     if (helpOpen) { showHelp(false); e.preventDefault(); return; }
+    if (A.remoteBoxOpen && A.remoteBoxOpen()) { A.remoteBoxKey(); e.preventDefault(); return; }
     if (P.ownKey && P.ownKey(k)) { e.preventDefault(); return; }
     sc = P.shortcut && ui.screen !== 'login' && !A.pickOpen() ? P.shortcut(k, e, inInput) : '';
     if (sc) { e.preventDefault(); doShortcut(sc); return; }

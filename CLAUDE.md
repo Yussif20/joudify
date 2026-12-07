@@ -26,6 +26,11 @@ A personal IPTV player (Xtream Codes and M3U) with two builds:
     app/profiles.js       profiles, kid allow list, screen time, "Who's watching?" screen,
                           small pick list (A.pick) and text prompt (A.prompt)
     app/downloads.js      Downloads tab and buttons; does nothing unless P.hasDownloads
+    remote-main.js        PC phone remote (main process): HTTP server on the home network, pairing,
+                          serves remote/ and passes the phone's calls to the window
+    remote/               the phone page (modern JS, CSS variables and grid are fine here: it runs
+                          in the phone's browser, not in app/)
+    app/remote.js         phone remote, app side; does nothing unless P.hasRemote
     app/boot.js           login screen, saved accounts, migration, start-up, offline start
     app/style.css         the whole look; palette listed in the comment at its top
     app/fonts/            bundled Outfit (Latin) and Tajawal (Arabic), SIL OFL, licences alongside
@@ -79,6 +84,17 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
   Progress events must not redraw rows (a redraw between mouse-down and mouse-up loses the
   click): `downloads.js` patches the numbers in place unless a state changed.
   Shared files call download hooks only if they exist (`A.dlMark && ...`).
+- Phone remote (PC, `P.hasRemote`): off until Settings > Phone remote. `remote-main.js` listens on
+  port 8730 (`IPTV_REMOTE_PORT` in tests), answers only private addresses and IP-literal Host
+  headers, and wants the token on every call. A phone gets the token from the QR code (URL
+  fragment) or with the 6-digit code (`POST /api/pair`; 5 wrong tries = new code + 30 s pause).
+  `POST /api/rpc {m, p}` goes to `app/remote.js` (methods `hello`, `cats`, `list`, `episodes`,
+  `play`, `fav`, `key`, `text`, `ctl`); `GET /api/events` streams `state()` once a second when it
+  changed. **`card()` in app/remote.js is the only item data that leaves the app: never add a
+  stream address, server address, item id or password to it or to `state()`.** Lists are
+  addressed by `sig` + index + key, so a stale phone list is refused, not guessed. Keys from the
+  phone are synthetic keydown events, so they obey every rule the keyboard does. Config:
+  `userData/remote.json` {enabled, port, token}. The TV build drops `remote.js`.
 - Lists: `loadType` reads IndexedDB first, else downloads in the worker; cache is refreshed
   in the background after 12 h. M3U playlists fill all three types from one download.
 - Live playback: tries the saved format (HLS or MPEG-TS). If it never starts, tries the other
@@ -148,6 +164,8 @@ things to check on the TV is in `..\lg-iptv\CLAUDE.md`.
 
 - Verified against the mock server only; needs a pass with a real subscription
   (also: whether the provider allows a download and a stream at the same time).
+- Phone remote: PC only (whether a webOS app can listen for connections is untested); plain
+  HTTP on the home network, so anyone already on the Wi-Fi who sees the 6-digit code can pair.
 - Downloads: no HLS (.m3u8) items, no live recording, no automatic downloads, PC only.
 - No EPG for M3U playlists (would need XMLTV). No Stalker portals.
 - Formats Chromium cannot decode (HEVC, AC3) still need "open in VLC".

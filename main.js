@@ -3,6 +3,7 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const downloads = require('./dl-main');
+const remote = require('./remote-main');
 
 // Test hooks: a throw-away profile, and skip app/config.js auto-login.
 if (process.env.IPTV_USER_DATA) app.setPath('userData', process.env.IPTV_USER_DATA);
@@ -115,6 +116,7 @@ else {
     Menu.setApplicationMenu(null);
     allowCrossOriginReads();
     downloads.init(() => win);
+    remote.init(() => win);
     createWindow();
   });
   app.on('window-all-closed', () => app.quit());

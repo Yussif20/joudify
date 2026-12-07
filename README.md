@@ -113,6 +113,21 @@ list are a guide, not a lock.
 Settings > **Posters per row** (7, 6, 5, 4 or 3) makes the posters bigger, and Settings >
 **Text size** (Normal, Large, Extra large) enlarges the text.
 
+## Phone remote
+
+Control Joudify on the PC from a phone on the same Wi-Fi. No app to install: the phone opens a page.
+
+1. On the PC: **Settings > Phone remote > On**. A box shows a QR code, an address and a 6-digit code.
+2. On the phone: scan the QR code with the camera (or open the address in the browser and type the code).
+   In the browser menu, "Add to Home screen" gives it an icon like an app.
+3. The page has a remote (arrows, OK, Back, volume, typing into the search box), the channel,
+   movie and series lists with search, and a bar for what is playing (pause, seek, next channel, stop).
+
+If the phone cannot open the address, allow Joudify when Windows Firewall asks (Private networks).
+**Settings > Disconnect all phones** makes every phone pair again. The phone never receives the
+subscription login or stream addresses, only names and pictures. It is off until you switch it on,
+and answers only devices on the home network. PC only for now.
+
 ## TV version
 
 `npm run tv` builds the LG webOS TV app from this same code into `..\lg-iptv\app`.

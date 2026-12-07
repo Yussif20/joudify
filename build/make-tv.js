@@ -12,7 +12,7 @@ const OUT = path.resolve(process.argv[2] || path.join(ROOT, '..', 'lg-iptv', 'ap
 
 const SHARED = ['core.js', 'parse.js', 'worker.js', 'sources.js', 'views.js', 'player.js', 'input.js',
   'profiles.js', 'boot.js', 'style.css'];
-const DROP_TAGS = ['lib/hls.min.js', 'lib/mpegts.js', 'downloads.js'];
+const DROP_TAGS = ['lib/hls.min.js', 'lib/mpegts.js', 'downloads.js', 'remote.js'];
 
 function copy(from, to) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); }
 

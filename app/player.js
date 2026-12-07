@@ -275,6 +275,12 @@
     if (!keep && !pl.menu) osdTimer = setTimeout(function () { show($('osd'), false); A.setCls($('player'), 'idle', true); }, 4500);
   }
   A.showOsd = showOsd;
+  /* for callers outside the player (the phone remote) */
+  A.playerCtl = {
+    toggle: function () { if (pl.item && pl.item.t === 'live') toggleLivePause(); else togglePause(); },
+    seek: function (sec) { if (seekable()) seek(sec); },
+    seekTo: seekTo, setVolume: setVolume, toggleMute: toggleMute, zap: zap
+  };
 
   /* ---------- actions ---------- */
   function zap(dir) {

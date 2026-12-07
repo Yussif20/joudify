@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#120d1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Joudify Remote</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="remote.css">
+</head>
+<body>
+
+<!-- pairing -->
+<section id="pair" class="screen hidden">
+  <img class="biglogo" src="icon.png" alt="">
+  <h1>Joudify Remote</h1>
+  <p class="dim">Type the 6-digit code shown on the PC<br>(Settings &gt; Connect a phone).</p>
+  <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="Pairing code">
+  <button id="pairGo" class="primary wide">Connect</button>
+  <p id="pairMsg" class="err"></p>
+</section>
+
+<!-- main -->
+<section id="app" class="screen hidden">
+  <header>
+    <img src="icon.png" alt=""><b>Joudify</b>
+    <span id="status" class="status off">Connecting</span>
+  </header>
+
+  <div id="now" class="hidden">
+    <div id="nowTop">
+      <div id="nowImg"></div>
+      <div id="nowText"><div id="nowTitle" dir="auto"></div><div id="nowSub" class="dim" dir="auto"></div></div>
+      <button id="nowStop" class="icon" aria-label="Stop">&#9632;</button>
+    </div>
+    <div id="nowSeek" class="hidden">
+      <span id="nowPos">0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+      <span id="nowDur">0:00</span>
+    </div>
+    <div id="nowBtns">
+      <button id="bPrev" class="icon" aria-label="Back"></button>
+      <button id="bPlay" class="icon big primary" aria-label="Play or pause"></button>
+      <button id="bNext" class="icon" aria-label="Forward"></button>
+    </div>
+  </div>
+
+  <main>
+    <!-- remote pad -->
+    <div id="vRemote" class="view">
+      <div id="hint" class="dim"></div>
+      <div id="pad">
+        <button data-key="up" class="p-up" aria-label="Up">&#9650;</button>
+        <button data-key="left" class="p-left" aria-label="Left">&#9664;</button>
+        <button data-key="ok" class="p-ok primary">OK</button>
+        <button data-key="right" class="p-right" aria-label="Right">&#9654;</button>
+        <button data-key="down" class="p-down" aria-label="Down">&#9660;</button>
+      </div>
+      <div class="rowbtns">
+        <button data-key="back">Back</button>
+        <button data-key="pgup">Page &#9650;</button>
+        <button data-key="pgdn">Page &#9660;</button>
+      </div>
+      <div id="volRow" class="rowbtns hidden">
+        <button data-ctl="volBy" data-v="-0.05" aria-label="Volume down">Vol &minus;</button>
+        <button data-ctl="mute" id="bMute">Mute</button>
+        <button data-ctl="volBy" data-v="0.05" aria-label="Volume up">Vol +</button>
+      </div>
+      <form id="typeForm">
+        <label for="typeIn" class="dim" id="typeLabel">Type on the PC</label>
+        <div class="typeRow">
+          <input id="typeIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" dir="auto">
+          <button class="primary" type="submit">Send</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- lists -->
+    <div id="vList" class="view hidden">
+      <div id="filters">
+        <select id="cat" aria-label="Category"></select>
+        <input id="q" type="search" placeholder="Search" autocomplete="off" enterkeyhint="search" dir="auto">
+      </div>
+      <div id="count" class="dim"></div>
+      <div id="items"></div>
+      <div id="more" class="dim"></div>
+    </div>
+  </main>
+
+  <nav id="nav"></nav>
+</section>
+
+<!-- series episodes -->
+<section id="eps" class="sheetpage hidden">
+  <div class="sheethead"><button id="epsBack" class="icon" aria-label="Back">&#8249;</button><b id="epsTitle" dir="auto"></b></div>
+  <div id="seasons"></div>
+  <div id="epsList"></div>
+</section>
+
+<!-- movie actions -->
+<div id="sheet" class="hidden"><div id="sheetBox"><div id="sheetTitle" dir="auto"></div><div id="sheetBtns"></div></div></div>
+
+<div id="toast" class="hidden"></div>
+<script src="remote.js"></script>
+</body>
+</html>
