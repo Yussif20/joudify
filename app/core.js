@@ -74,13 +74,18 @@
   };
 
   /* ---------- settings (stored values on top of defaults) ---------- */
-  var DEFAULTS = { motion: true, autoResume: true, autoLast: true, showHidden: false, fmt: 'm3u8', grid: true, vol: 1, muted: false, aspect: 'fit' };
+  var DEFAULTS = { motion: true, cols: 0, text: 0, autoResume: true, autoLast: true, showHidden: false, fmt: 'm3u8', grid: true, vol: 1, muted: false, aspect: 'fit' };
   A.settings = (function () {
     var s = A.store.get('settings', null) || {}, out = {}, k;
     for (k in DEFAULTS) if (DEFAULTS.hasOwnProperty(k)) out[k] = s[k] === undefined || typeof s[k] !== typeof DEFAULTS[k] ? DEFAULTS[k] : s[k];
     return out;
   })();
-  A.applyMotion = function () { A.setCls(document.body, 'nomotion', !A.settings.motion); };
+  A.applyMotion = function () {
+    var t = A.plat.textSizes ? (A.settings.text || 0) : 0;
+    A.setCls(document.body, 'nomotion', !A.settings.motion);
+    A.setCls(document.body, 'text1', t === 1);
+    A.setCls(document.body, 'text2', t === 2);
+  };
   A.saveSettings = function () { A.store.set('settings', A.settings); A.applyMotion(); };
 
   /* ---------- per-account data: favorites, hidden categories, positions ---------- */
@@ -176,6 +181,7 @@
 
   document.body.className += ' plat-' + A.plat.name;
   A.applyMotion();
+  if (!A.plat.hasLock) document.body.className += ' nolock';
   /* hide broken logos and posters */
   document.addEventListener('error', function (e) {
     var t = e.target;

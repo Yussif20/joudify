@@ -11,8 +11,12 @@
   function subKind() { return ui.sub ? ui.sub.kind : ''; }
   function kidTab(id) { return id === 'kshows' || id === 'kcont'; }
   /* kid screens use fewer, larger posters */
-  function cols(id) { return kidTab(id || curTab()) ? 5 : 7; }
-  function grows(id) { return kidTab(id || curTab()) ? 2 : 3; }
+  /* 7 posters per row in 3 rows, unless the platform lets the user choose (P.gridCols):
+     6, 5 and 4 per row show 2 rows, 3 per row shows 1. The CSS classes c6..c3 match. */
+  function userCols() { var P2 = A.plat, c = A.settings.cols || P2.gridDefault || 0; return P2.gridCols && P2.gridCols.indexOf(c) >= 0 ? c : 0; }
+  function cols(id) { return kidTab(id || curTab()) ? 5 : (userCols() || 7); }
+  function grows(id) { var c = userCols(); return kidTab(id || curTab()) ? 2 : !c ? 3 : c > 3 ? 2 : 1; }
+  V.userCols = userCols;
   V.cols = cols; V.grows = grows; V.kidTab = kidTab;
   function hasLeft(id) { var k = subKind(); return k ? k === 'episodes' : (id !== 'settings' && id !== 'dl' && id !== 'kswitch' && !kidTab(id)); }
   function anyHidden(type) { var h = A.user.hidden[type], k; for (k in h) if (h.hasOwnProperty(k)) return true; return false; }
@@ -67,6 +71,8 @@
       { set: 'motion', n: 'Animations', v: S.motion ? 'On' : 'Off' },
       { set: 'showHidden', n: 'Show hidden categories (to un-hide them)', v: S.showHidden ? 'On' : 'Off' }
     ];
+    if (A.plat.gridCols) rows.splice(3, 0, { set: 'cols', n: 'Posters per row', v: String(userCols()) });
+    if (A.plat.textSizes) rows.splice(3, 0, { set: 'text', n: 'Text size', v: ['Normal', 'Large', 'Extra large'][S.text || 0] });
     if (A.isXtream()) rows.push({ set: 'fmt', n: 'Live stream format', v: S.fmt === 'ts' ? 'MPEG-TS' : 'HLS' });
     rows.push({ set: 'reload', n: 'Reload channel lists from the server', v: '' });
     if (A.dlSettings) A.dlSettings(rows);
@@ -269,7 +275,7 @@
     if (ui.zone === 'items' && id === 'live' && !k) return ok + ' watch  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite' + kd + '  ·  <b>0-9</b> channel number  ·  ' + bk;
     if (ui.zone === 'items' && id !== 'settings') return ok + ' ' + (k ? 'play' : 'open') + '  ·  ' + y + (P.clickOpens ? ' or right-click' : '') + ' favorite' + kd + (A.dlKey && L.dl && id !== 'live' ? '  ·  <b>' + L.dl + '</b> download' : '') + '  ·  ' + bk;
     if (ui.zone === 'input') return ok + ' type with the keyboard  ·  <b>Down</b> filters and results';
-    if (ui.zone === 'tabs') return '<b>Left / Right</b> switch section  ·  <b>Down</b> enter  ·  ' + bk + ' twice to exit' + (P.label.lock ? '  ·  <b>' + P.label.lock + '</b> lock' : '') + (P.tabsHint || '');
+    if (ui.zone === 'tabs') return '<b>Left / Right</b> switch section  ·  <b>Down</b> enter  ·  ' + bk + ' twice to exit' + (P.hasLock && P.label.lock ? '  ·  <b>' + P.label.lock + '</b> lock' : '') + (P.tabsHint || '');
     return ok + ' select  ·  ' + bk;
   }
 
@@ -334,10 +340,10 @@
     if (!list.length) { box.className = ''; box._list = null; setHtml(box, '<div class="empty">' + esc(emptyText(id)) + '</div>'); return; }
     if (grid) top = winGrid(vs, list.length); else top = win(vs, 'itemSel', 'itemTop', list.length, rows);
     end = Math.min(list.length, top + (grid ? cols(id) * grows(id) : rows));
-    sig = [A.ver, top, end, mixed ? 1 : 0, grid ? 1 : 0, id].join(',');
+    sig = [A.ver, top, end, mixed ? 1 : 0, grid ? 1 : 0, id, userCols()].join(',');
     if (box._list !== list || box._sig !== sig) {
       for (i = top; i < end; i++) h += grid ? cell(list[i], i, mixed) : itemRow(list[i], i, mixed, id === 'live' && !ui.sub);
-      box.className = grid ? (kidTab(id) ? 'grid kidgrid' : 'grid') : '';
+      box.className = grid ? (kidTab(id) ? 'grid kidgrid' : userCols() ? 'grid c' + userCols() : 'grid') : '';
       box.innerHTML = h; box._h = null; box._list = list; box._sig = sig;
       loadAhead(list, top, end, grid ? cols(id) : rows);
     }

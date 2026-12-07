@@ -223,7 +223,7 @@
     b = b.concat([['audio', 'Audio'], ['subs', 'Subtitles'], ['aspect', 'Picture: ' + ASPECT_NAME[A.settings.aspect]]]);
     if (P.hasExternal && !A.isKid()) b.push(['ext', P.externalName]);
     if (P.hasFullscreen) b.push(['full', 'Full screen']);
-    b.push(['lock', LOCK_SVG + ' Lock']);
+    if (P.hasLock) b.push(['lock', LOCK_SVG + ' Lock']);
     for (i = 0; i < b.length; i++) h += '<span class="cb" data-a="' + b[i][0] + '">' + b[i][1] + '</span>';
     setHtml($('ctl'), h);
     if (P.hasVolume) $('volFill').style.width = (off ? 0 : Math.round(video.volume * 100)) + '%';

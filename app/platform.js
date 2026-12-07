@@ -89,6 +89,7 @@
     hasVolume: true,         /* the app has its own volume control */
     hasExternal: !!B,        /* can hand a stream to an external player */
     hasFullscreen: !!B,
+    hasLock: true,           /* Lock button: blocks keys and mouse until the lock icon is clicked */
     canHold: true,           /* playbackRate 0 holds the picture while the buffer refills */
     hasDownloads: !!(B && B.dl),   /* offline copies of movies and episodes */
     dl: B && B.dl,

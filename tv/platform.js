@@ -13,6 +13,10 @@
     hasExternal: false,
     hasFullscreen: false,
     hasDownloads: false,
+    hasLock: false,          /* no Lock on the TV: without the pointer it could not be undone */
+    gridCols: [6, 5, 4, 3],  /* Settings > Posters per row: the screen is far away, so bigger posters */
+    gridDefault: 5,
+    textSizes: true,         /* Settings > Text size */
     canHold: false,          /* the TV's player does its own buffering */
     showPassword: true,      /* typing with a remote: show what is typed */
     canPickFile: false,

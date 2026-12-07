@@ -219,6 +219,16 @@ body.noleft #left { display: none; }
 .cell .favb { right: .6vh; top: .6vh; font-size: 2.6vh; padding: .2vh .9vh; }
 .ctype { left: .6vh; bottom: .6vh; font-size: 1.7vh; color: #e6defa; }
 
+/* posters per row chosen in Settings (TV): c6 / c5 / c4 show 2 rows, c3 shows 1; 72vh in all, like the 3 default rows */
+#items.grid.c6 .cell, #items.grid.c5 .cell, #items.grid.c4 .cell { height: 36vh; }
+#items.grid.c6 .cell { width: 16.6666%; } #items.grid.c5 .cell { width: 20%; } #items.grid.c4 .cell { width: 25%; }
+#items.grid.c6 .cell .ph, #items.grid.c5 .cell .ph, #items.grid.c4 .cell .ph { height: 30.2vh; }
+#items.grid.c6 .cell .ct, #items.grid.c5 .cell .ct, #items.grid.c4 .cell .ct { height: 4.2vh; line-height: 4.2vh; font-size: 2.3vh; }
+#items.grid.c3 .cell { width: 33.3333%; height: 72vh; }
+#items.grid.c3 .cell .ph { height: 65vh; }
+#items.grid.c3 .cell .ct { height: 5.2vh; line-height: 5.2vh; font-size: 2.8vh; }
+#items.grid.c6 .phname, #items.grid.c5 .phname, #items.grid.c4 .phname, #items.grid.c3 .phname { font-size: 2.8vh; max-height: 22vh; }
+
 /* kid screen: fewer, larger posters */
 #items.grid.kidgrid .cell { width: 20%; height: 37vh; }
 #items.grid.kidgrid .cell .ph { height: 30.5vh; }
@@ -333,3 +343,24 @@ body.noleft #left { display: none; }
   background: rgba(18,13,31,.86); border: 1px solid #453a6e; color: #d9cff0; pointer-events: none; white-space: pre;
 }
 #pinfo b { color: #b79cff; font-weight: 500; }
+
+/* ---------- no Lock on this platform ---------- */
+.nolock #lockBtn { display: none; }
+
+/* ---------- Settings > Text size (TV). Row and cell heights stay as they are. ---------- */
+.text1 { font-size: 3vh; } .text2 { font-size: 3.4vh; }
+.text1 .tab { font-size: 3.1vh; } .text2 .tab { font-size: 3.4vh; }
+.text1 .head { font-size: 2.6vh; } .text2 .head { font-size: 2.9vh; }
+.text1 #hint { font-size: 2.4vh; } .text2 #hint { font-size: 2.7vh; }
+.text1 .no { font-size: 2.5vh; } .text2 .no { font-size: 2.8vh; }
+.text1 .cell .ct { font-size: 2.3vh; } .text2 .cell .ct { font-size: 2.6vh; }
+.text1 #items.grid.c6 .cell .ct, .text1 #items.grid.c5 .cell .ct, .text1 #items.grid.c4 .cell .ct { font-size: 2.6vh; }
+.text2 #items.grid.c6 .cell .ct, .text2 #items.grid.c5 .cell .ct, .text2 #items.grid.c4 .cell .ct { font-size: 2.9vh; }
+.text1 #items.grid.c3 .cell .ct { font-size: 3.1vh; } .text2 #items.grid.c3 .cell .ct { font-size: 3.4vh; }
+.text1 .splot, .text1 .dplot, .text2 .splot, .text2 .dplot { font-size: 2.8vh; }
+.text1 .smeta, .text2 .smeta { font-size: 2.6vh; }
+.text1 .dcast { font-size: 2.5vh; } .text2 .dcast { font-size: 2.7vh; }
+.text1 #osdHint { font-size: 2.4vh; } .text2 #osdHint { font-size: 2.7vh; }
+.text1 #ctl { font-size: 2.5vh; } .text2 #ctl { font-size: 2.8vh; }
+.text1 .pcard .pk { font-size: 2.4vh; } .text2 .pcard .pk { font-size: 2.7vh; }
+.text1 #pinfo { font-size: 2.4vh; line-height: 3.4vh; } .text2 #pinfo { font-size: 2.7vh; line-height: 3.7vh; }
