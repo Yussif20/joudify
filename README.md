@@ -109,6 +109,11 @@ list are a guide, not a lock.
 | | V | open the stream in VLC |
 | | I | stream info: picture size, buffer, download speed, stalls |
 
+## Poster and text size
+
+Settings > **Posters per row** (7, 6, 5, 4 or 3) makes the posters bigger, and Settings >
+**Text size** (Normal, Large, Extra large) enlarges the text.
+
 ## TV version
 
 `npm run tv` builds the LG webOS TV app from this same code into `..\lg-iptv\app`.

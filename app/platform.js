@@ -89,6 +89,9 @@
     hasVolume: true,         /* the app has its own volume control */
     hasExternal: !!B,        /* can hand a stream to an external player */
     hasFullscreen: !!B,
+    gridCols: [7, 6, 5, 4, 3],   /* Settings > Posters per row */
+    gridDefault: 7,
+    textSizes: true,             /* Settings > Text size */
     hasLock: true,           /* Lock button: blocks keys and mouse until the lock icon is clicked */
     canHold: true,           /* playbackRate 0 holds the picture while the buffer refills */
     hasDownloads: !!(B && B.dl),   /* offline copies of movies and episodes */

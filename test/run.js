@@ -233,7 +233,7 @@ tests.grid = async () => {
   const t = await launch(); await login(t);
   await t.keys('ArrowRight'); await t.pg.waitForSelector('#items .cell');
   check('movies show as a poster grid', await t.pg.locator('#items .cell').count() === 21);
-  check('PC has no TV-only settings and keeps Lock', await t.ev(() => !window.IPTV.plat.gridCols && !window.IPTV.plat.textSizes) && await t.pg.isVisible('#lockBtn'));
+  check('PC keeps the Lock button', await t.pg.isVisible('#lockBtn'));
   await t.keys('ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown');
   check('2D navigation', (await t.text('#items .cell.sel')).includes('Movie 10'));
   await t.shot('grid');
@@ -254,6 +254,31 @@ tests.grid = async () => {
   await t.tab('settings'); await t.pg.click('text=Movies and series view'); await t.tab('vod'); await t.pg.waitForSelector('#items .row');
   check('list view setting', await t.pg.locator('#items .cell').count() === 0 && await t.pg.locator('#items .row').count() === 9);
   await t.close();
+};
+
+tests.sizes = async () => {
+  const t = await launch(); await login(t);
+  const cells = () => t.pg.locator('#items .cell').count();
+  const setRow = async (name) => { await t.tab('settings'); await openRow(t, name); };
+  await setRow('Posters per row');
+  check('posters per row: 6', /Posters per row\s*6/.test(await t.text('#items')));
+  await t.tab('vod'); await t.pg.waitForSelector('#items .cell');
+  check('6 per row shows 2 rows', await cells() === 12 && await t.ev(() => document.getElementById('items').className === 'grid c6'));
+  await setRow('Posters per row'); await setRow('Text size');
+  check('text size: Large', await t.ev(() => document.body.classList.contains('text1')));
+  await t.tab('vod'); await t.pg.waitForSelector('#items .cell');
+  check('5 per row shows 2 rows', await cells() === 10);
+  await t.shot('pc-grid5-large');
+  await setRow('Posters per row'); await setRow('Posters per row'); await t.tab('vod'); await t.pg.waitForSelector('#items .cell');
+  check('3 per row shows 1 row', await cells() === 3);
+  await setRow('Posters per row'); await setRow('Text size'); await setRow('Text size');
+  await t.tab('vod'); await t.pg.waitForSelector('#items .cell');
+  check('back to 7 per row in 3 rows, normal text', await cells() === 21 && await t.ev(() => document.getElementById('items').className === 'grid' && !/text[12]/.test(document.body.className)));
+  await t.close();
+  const t2 = await launch(t.dir); await t2.pg.waitForSelector('#items .row');
+  check('choice survives a restart', await t2.ev(() => window.IPTV.settings.cols === 7 && window.IPTV.settings.text === 0));
+  check('no console errors', t.errors.length === 0 && t2.errors.length === 0);
+  await t2.close();
 };
 
 tests.series = async () => {

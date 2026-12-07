@@ -11,9 +11,9 @@
   function subKind() { return ui.sub ? ui.sub.kind : ''; }
   function kidTab(id) { return id === 'kshows' || id === 'kcont'; }
   /* kid screens use fewer, larger posters */
-  /* 7 posters per row in 3 rows, unless the platform lets the user choose (P.gridCols):
+  /* 7 posters per row in 3 rows (userCols() is 0 then), unless the user chose fewer (P.gridCols):
      6, 5 and 4 per row show 2 rows, 3 per row shows 1. The CSS classes c6..c3 match. */
-  function userCols() { var P2 = A.plat, c = A.settings.cols || P2.gridDefault || 0; return P2.gridCols && P2.gridCols.indexOf(c) >= 0 ? c : 0; }
+  function userCols() { var P2 = A.plat, c = A.settings.cols || P2.gridDefault || 0; return P2.gridCols && P2.gridCols.indexOf(c) >= 0 && c < 7 ? c : 0; }
   function cols(id) { return kidTab(id || curTab()) ? 5 : (userCols() || 7); }
   function grows(id) { var c = userCols(); return kidTab(id || curTab()) ? 2 : !c ? 3 : c > 3 ? 2 : 1; }
   V.userCols = userCols;
@@ -71,7 +71,7 @@
       { set: 'motion', n: 'Animations', v: S.motion ? 'On' : 'Off' },
       { set: 'showHidden', n: 'Show hidden categories (to un-hide them)', v: S.showHidden ? 'On' : 'Off' }
     ];
-    if (A.plat.gridCols) rows.splice(3, 0, { set: 'cols', n: 'Posters per row', v: String(userCols()) });
+    if (A.plat.gridCols) rows.splice(3, 0, { set: 'cols', n: 'Posters per row', v: String(userCols() || 7) });
     if (A.plat.textSizes) rows.splice(3, 0, { set: 'text', n: 'Text size', v: ['Normal', 'Large', 'Extra large'][S.text || 0] });
     if (A.isXtream()) rows.push({ set: 'fmt', n: 'Live stream format', v: S.fmt === 'ts' ? 'MPEG-TS' : 'HLS' });
     rows.push({ set: 'reload', n: 'Reload channel lists from the server', v: '' });

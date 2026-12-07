@@ -132,7 +132,7 @@
     if (row.set === 'autoLast') S.autoLast = !S.autoLast;
     else if (row.set === 'autoResume') S.autoResume = !S.autoResume;
     else if (row.set === 'motion') S.motion = !S.motion;
-    else if (row.set === 'cols') { S.cols = P.gridCols[(P.gridCols.indexOf(V.userCols()) + 1) % P.gridCols.length]; }
+    else if (row.set === 'cols') { S.cols = P.gridCols[(P.gridCols.indexOf(V.userCols() || 7) + 1) % P.gridCols.length]; }
     else if (row.set === 'text') S.text = ((S.text || 0) + 1) % 3;
     else if (row.set === 'showHidden') S.showHidden = !S.showHidden;
     else if (row.set === 'grid') S.grid = !S.grid;
