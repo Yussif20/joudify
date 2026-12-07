@@ -128,6 +128,12 @@ quietly in the taskbar when you sign in to Windows (it plays nothing by itself) 
 the phone plays something. The phone page remembers the pairing and reconnects by itself; the
 **Install** button on the page explains how to put it on the home screen.
 
+**Android app:** on an Android phone the **Install** button offers "Download the app" (Joudify
+Remote, a 44 KB file served by your own PC). Open the downloaded file and allow the browser to
+install it once. The app opens even when the PC is off, waits, finds the PC on the Wi-Fi by itself
+(also after its address changed) and keeps the pairing. The phone's volume buttons change the PC's
+volume while something is playing. Developers: `npm run apk` builds it (Android SDK + a JDK).
+
 If the phone cannot open the address, allow Joudify when Windows Firewall asks (Private networks).
 **Settings > Disconnect all phones** makes every phone pair again. The phone never receives the
 subscription login or stream addresses, only names and pictures. It is off until you switch it on,

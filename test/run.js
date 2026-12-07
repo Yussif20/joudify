@@ -833,6 +833,17 @@ tests.remote = async () => {
   check('a code works once', (await post('/api/pair', { code })).status === 403);
   check('and a paired phone can check it is the same PC', ping.proof === require('crypto').createHmac('sha256', tok).update('00112233445566778899aabbccddeeff').digest('hex')
     && (await (await fetch(base + '/api/ping?n=zz')).json()).proof === '');
+  /* the Android app's own finder (plain Java), if the app was built here: npm run apk */
+  const classes = path.join(ROOT, 'android', 'out', 'classes');
+  if (fs.existsSync(path.join(classes, 'com', 'yusif', 'joudifyremote', 'Finder.class'))) {
+    const finder = (...a) => require('child_process').spawnSync('java', ['-cp', classes, 'com.yusif.joudifyremote.Finder'].concat(a), { encoding: 'utf8' }).stdout.trim();
+    check('Android finder: recognises its paired PC', finder('127.0.0.1', String(PORT), tok) === '127.0.0.1:' + PORT + ' proven');
+    check('Android finder: another token is not trusted with the pairing', finder('127.0.0.1', String(PORT), 'f'.repeat(32)) === '127.0.0.1:' + PORT + ' unproven');
+    check('Android finder: something that is not Joudify is ignored', finder('127.0.0.1', '8765') === 'not found' && finder('127.0.0.1', '9') === 'not found');
+    const apk = await fetch(base + '/joudify-remote.apk');
+    check('the built app is offered for download', apk.status === 200 && /android/.test(apk.headers.get('content-type')) && Buffer.from(await apk.arrayBuffer()).subarray(0, 2).toString() === 'PK'
+      && (await fetch(base + '/joudify-remote.apk', { method: 'HEAD' })).status === 200);
+  } else console.log('  (Android app not built here: finder checks skipped)');
   const rpc = async (m, p) => (await post('/api/rpc', { m, p }, tok)).body;
 
   const hello = await rpc('hello');

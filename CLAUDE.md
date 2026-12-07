@@ -30,6 +30,9 @@ A personal IPTV player (Xtream Codes and M3U) with two builds:
                           serves remote/ and passes the phone's calls to the window
     remote/               the phone page (modern JS, CSS variables and grid are fine here: it runs
                           in the phone's browser, not in app/)
+    android/              Joudify Remote for Android: a WebView around the phone page plus
+                          Finder.java (plain Java) that finds the PC. Built by build/make-apk.js
+                          (npm run apk, no Gradle) into remote/joudify-remote.apk (git-ignored)
     app/remote.js         phone remote, app side; does nothing unless P.hasRemote
     app/boot.js           login screen, saved accounts, migration, start-up, offline start
     app/style.css         the whole look; palette listed in the comment at its top
@@ -100,6 +103,14 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
   `?quiet=1` (`P.quietStart`: no auto-play, no resume) and a `play` / `key` / `text` call from the
   phone restores the window. The phone page cannot be a real installable PWA or work offline:
   it is plain HTTP on a LAN address, so no service worker; it retries every 5 s instead.
+  The Android app (`android/`) fills that gap: `Finder` scans the phone's /24 on ports 8730-8732
+  with `GET /api/ping?n=<nonce>` (answer: `{joudify:1, proof: HMAC-SHA256(token, nonce)}`), and
+  hands its saved token (URL fragment) only to a PC whose proof matches; any other Joudify gets
+  the pairing screen. The page talks to the app through `window.JoudifyApp` (`paired`, `forget`,
+  `playing`, `lost`: all one-way, the page can read nothing from the app) and the app calls
+  `window.joudifyVol` / `window.joudifyBack`. `android/sign/` holds the signing key (git-ignored;
+  losing it means phones must uninstall before they can update). Build the APK before `npm run
+  dist` so the installer carries it; `node test/run.js remote` runs the finder on the PC's JVM.
 - Lists: `loadType` reads IndexedDB first, else downloads in the worker; cache is refreshed
   in the background after 12 h. M3U playlists fill all three types from one download.
 - Live playback: tries the saved format (HLS or MPEG-TS). If it never starts, tries the other
@@ -169,6 +180,8 @@ things to check on the TV is in `..\lg-iptv\CLAUDE.md`.
 
 - Verified against the mock server only; needs a pass with a real subscription
   (also: whether the provider allows a download and a stream at the same time).
+- Android app: built and its finder tested on the PC, but there is no emulator here: the
+  WebView shell is only proven on the owner's phone.
 - Phone remote: PC only (whether a webOS app can listen for connections is untested); plain
   HTTP on the home network, so anyone already on the Wi-Fi who sees the 6-digit code can pair.
 - Downloads: no HLS (.m3u8) items, no live recording, no automatic downloads, PC only.
