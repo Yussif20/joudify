@@ -205,6 +205,7 @@
     show($('login'), false); show($('player'), false); show($('main'), true);
     A.switchTab(0);
     last = A.user.last;
+    if (first && P.quietStart) return;
     if (first && A.resumeOpen()) return;
     if (first && A.settings.autoLast && !A.isKid() && !A.offline && last && last.t === 'live') A.startPlay([last], 0);
   }

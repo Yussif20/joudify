@@ -250,6 +250,7 @@
     if (info.enabled) {
       rows.push({ set: 'remoteShow', n: 'Connect a phone (show the code)', v: info.phones ? info.phones + ' connected' : '' });
       rows.push({ set: 'remoteReset', n: 'Disconnect all phones', v: '' });
+      if (info.canAutostart) rows.push({ set: 'remoteAuto', n: 'Start Joudify with Windows, minimized (the phone can connect any time)', v: info.autostart ? 'On' : 'Off' });
     }
   };
   A.remoteSetting = function (row) {
@@ -258,6 +259,7 @@
       return true;
     }
     if (row.set === 'remoteShow') { openBox(true); return true; }
+    if (row.set === 'remoteAuto') { R.autostart(!info.autostart).then(setInfo); return true; }
     if (row.set === 'remoteReset') {
       A.pick('Disconnect all phones?', ['Disconnect them (they must pair again)', 'Cancel'], function (n) {
         if (n === 0) R.reset().then(function (i) { setInfo(i); A.toast('All phones were disconnected'); });

@@ -10,6 +10,8 @@ if (process.env.IPTV_USER_DATA) app.setPath('userData', process.env.IPTV_USER_DA
 // Same data folder for `npm start` and the packaged .exe, so the login and favorites carry over.
 else app.setPath('userData', path.join(app.getPath('appData'), 'my-iptv-pc'));
 const TEST = !!process.env.IPTV_TEST;
+// Started by Windows at sign-in (Settings > Start Joudify with Windows): minimized, plays nothing.
+const HIDDEN = process.argv.indexOf('--hidden') >= 0 || (TEST && !!process.env.IPTV_HIDDEN);
 
 downloads.registerScheme();
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -41,7 +43,7 @@ function createWindow() {
   const s = readState();
   win = new BrowserWindow({
     x: s.x, y: s.y, width: s.width, height: s.height, minWidth: 640, minHeight: 360,
-    backgroundColor: '#120d1f', title: 'Joudify', autoHideMenuBar: true,
+    backgroundColor: '#120d1f', title: 'Joudify', autoHideMenuBar: true, show: !HIDDEN,
     icon: path.join(__dirname, 'app', 'icon.png'),
     webPreferences: {
       contextIsolation: true,
@@ -51,8 +53,9 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js')
     }
   });
-  if (s.maximized) win.maximize();
-  win.loadFile(path.join(TEST && process.env.IPTV_APP_DIR ? process.env.IPTV_APP_DIR : path.join(__dirname, 'app'), 'index.html'), TEST ? { query: { test: '1' } } : undefined);
+  if (HIDDEN) { win.minimize(); if (s.maximized) win.once('restore', () => win.maximize()); }
+  else if (s.maximized) win.maximize();
+  win.loadFile(path.join(TEST && process.env.IPTV_APP_DIR ? process.env.IPTV_APP_DIR : path.join(__dirname, 'app'), 'index.html'), (TEST || HIDDEN) ? { query: Object.assign({}, TEST ? { test: '1' } : {}, HIDDEN ? { quiet: '1' } : {}) } : undefined);
   win.webContents.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
     if (input.key === 'F12' && !app.isPackaged) win.webContents.toggleDevTools();

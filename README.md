@@ -123,6 +123,11 @@ Control Joudify on the PC from a phone on the same Wi-Fi. No app to install: the
 3. The page has a remote (arrows, OK, Back, volume, typing into the search box), the channel,
    movie and series lists with search, and a bar for what is playing (pause, seek, next channel, stop).
 
+**Always ready:** switch on **Settings > Start Joudify with Windows, minimized**. Joudify then starts
+quietly in the taskbar when you sign in to Windows (it plays nothing by itself) and comes up when
+the phone plays something. The phone page remembers the pairing and reconnects by itself; the
+**Install** button on the page explains how to put it on the home screen.
+
 If the phone cannot open the address, allow Joudify when Windows Firewall asks (Private networks).
 **Settings > Disconnect all phones** makes every phone pair again. The phone never receives the
 subscription login or stream addresses, only names and pictures. It is off until you switch it on,

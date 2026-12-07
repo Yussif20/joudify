@@ -12,6 +12,7 @@
   var view = 'remote';
   var list = { type: '', cat: '*', q: '', sig: '', total: 0, items: [], loading: false, req: 0, done: false };
   var eps = { sig: '', items: [], seasons: [], season: '' };
+  var wasLost = false;
   var seeking = false, toastTimer = null, qTimer = null, typeTimer = null, navSig = '';
 
   function el(tag, cls, text) {
@@ -87,17 +88,22 @@
     var s = $('status');
     s.className = 'status ' + (connected ? 'on' : 'off');
     s.textContent = connected ? (state && state.profile ? state.profile : 'Connected') : 'Not connected';
+    show($('offline'), !connected);
   }
   function listen() {
     if (es) es.close();
     es = new EventSource('/api/events?t=' + token);
-    es.onopen = function () { connected = true; setStatus(); };
+    es.onopen = function () {
+      var back = wasLost;
+      connected = true; wasLost = false; setStatus();
+      if (back && view !== 'remote') openList(view);   /* the PC came back: its lists may have changed */
+    };
     es.onmessage = function (e) {
       try { state = JSON.parse(e.data); } catch (er) { return; }
       connected = true; draw();
     };
     es.onerror = function () {
-      connected = false; setStatus();
+      connected = false; wasLost = true; setStatus();
       /* was it the token? (the event stream cannot tell us) */
       if (token) rpc('hello').catch(function () {});
     };
@@ -275,15 +281,16 @@
       if (list.type === 'fav') load(true);
     });
   }
-  function sheet(title, buttons) {
+  function sheet(title, buttons, note) {
     var box = $('sheetBtns');
     $('sheetTitle').textContent = title; box.textContent = '';
+    $('sheetNote').textContent = note || ''; show($('sheetNote'), !!note);
     buttons.forEach(function (b, i) {
       var btn = el('button', i === 0 ? 'primary' : '', b[0]);
       btn.addEventListener('click', function () { show($('sheet'), false); b[1](); });
       box.appendChild(btn);
     });
-    box.appendChild(el('button', '', 'Cancel')).addEventListener('click', function () { show($('sheet'), false); });
+    box.appendChild(el('button', '', buttons.length ? 'Cancel' : 'Close')).addEventListener('click', function () { show($('sheet'), false); });
     show($('sheet'), true);
   }
   function openItem(idx) {
@@ -418,7 +425,22 @@
   $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) show($('sheet'), false); });
 
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && token && (!es || es.readyState === 2)) listen();
+    if (!document.hidden && token && (!es || es.readyState !== 1)) listen();
+  });
+
+  /* keep trying while the PC is off or Joudify is closed (a phone browser gives up after a while) */
+  setInterval(function () {
+    if (token && !connected && !document.hidden && (!es || es.readyState !== 1)) listen();
+  }, 5000);
+
+  /* "Install": a page on the home network cannot install itself, so say how */
+  var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+  show($('addBtn'), !standalone);
+  $('addBtn').addEventListener('click', function () {
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    sheet('Put Joudify Remote on the home screen', [], ios
+      ? '1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nIt then opens from its own icon, like an app.'
+      : '1. Tap the \u22EE menu of the browser (top right).\n2. Tap "Add to Home screen" (or "Install app").\n3. Tap Add.\n\nIt then opens from its own icon, like an app, and connects by itself.');
   });
 
   /* ---------- go ---------- */

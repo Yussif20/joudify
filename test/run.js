@@ -929,6 +929,11 @@ tests.remote = async () => {
   check('no errors on the phone page', pherr.length === 0);
   if (pherr.length) console.log('  ' + pherr.join(' | '));
 
+  await ph.click('#addBtn');
+  check('Install explains how to add the page to the home screen', (await ph.innerText('#sheet')).includes('Home screen'));
+  await ph.click('#sheetBtns button');
+  check('no "PC not reachable" note while connected', !(await ph.isVisible('#offline')));
+
   /* disconnect all phones */
   await t.tab('settings'); await openRow(t, 'Disconnect all phones'); await t.keys('Enter'); await sleep(400);
   check('disconnect all phones makes the old pairing useless', (await post('/api/rpc', { m: 'hello' }, tok)).status === 401);
@@ -938,10 +943,21 @@ tests.remote = async () => {
   check('no console errors', t.errors.length === 0);
   if (t.errors.length) console.log('  ' + t.errors.join(' | '));
   await t.close();
-  const t2 = await launch(t.dir, { IPTV_REMOTE_PORT: String(PORT) }); await t2.pg.waitForSelector('#main:not(.hidden), #player:not(.hidden)'); await sleep(500);
+  /* as Windows starts it at sign-in: minimized, silent, and the phone can still reach it */
+  const t2 = await launch(t.dir, { IPTV_REMOTE_PORT: String(PORT), IPTV_HIDDEN: '1' }); await t2.pg.waitForSelector('#main:not(.hidden)', { state: 'attached' }); await sleep(1200);
+  const minimized = () => t2.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMinimized());
   check('remote is still on after a restart', await fetch(base + '/').then((r) => r.status === 200, () => false));
+  check('a start with Windows is minimized and plays nothing', await minimized() && await t2.ev(() => window.IPTV.ui.screen === 'main' && !window.IPTV.player.active && !!window.IPTV.user.last));
+  const tok2 = (await post('/api/pair', { code: await t2.ev(() => window.pcBridge.remote.info().then((i) => i.code)) })).body.token;
+  const l2 = (await post('/api/rpc', { m: 'list', p: { type: 'live' } }, tok2)).body;
+  check('lists work while minimized', l2.items.length > 0 && await minimized());
+  await post('/api/rpc', { m: 'play', p: { sig: l2.sig, idx: 1, k: l2.items[1].k } }, tok2);
+  check('playing from the phone brings the window up', await t2.playing(0.3) && !(await minimized()));
+  await t2.keys('Escape');
+  await t2.tab('settings'); await openRow(t2, 'Start Joudify with Windows'); await sleep(300);
+  check('Start with Windows setting', await t2.ev(() => window.pcBridge.remote.info().then((i) => i.autostart === true)) && /with Windows[^\n]*\s*On/.test(await t2.ev(() => window.IPTV.V.viewItems().map((r) => r.n + ' ' + r.v).join('\n'))));
   await t2.tab('settings'); await openRow(t2, 'Phone remote'); await sleep(300);
-  check('and switches off', await fetch(base + '/').then(() => false, () => true));
+  check('and switches off, with the start-up entry', await fetch(base + '/').then(() => false, () => true) && await t2.ev(() => window.pcBridge.remote.info().then((i) => i.autostart === false)));
   await t2.close();
 };
 

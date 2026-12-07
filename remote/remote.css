@@ -143,3 +143,8 @@ nav button.on { background: var(--grad); color: #fff; font-weight: 600; }
   background: #2f2552; color: #fff; padding: 12px 18px; border-radius: 16px; font-size: 14px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.5);
 }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+
+/* ---------- install button, "PC not reachable" note ---------- */
+#addBtn { min-height: 32px; padding: 4px 12px; border-radius: 20px; font-size: 13px; background: var(--card2); color: var(--info); }
+#offline { margin: 10px 12px 0; padding: 12px 14px; border-radius: 16px; background: #3a1730; color: #ffd0dc; font-size: 14px; line-height: 1.45; flex: none; }
+#sheetNote { margin: -6px 4px 14px; line-height: 1.5; white-space: pre-line; }

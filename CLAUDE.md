@@ -95,6 +95,11 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
   addressed by `sig` + index + key, so a stale phone list is refused, not guessed. Keys from the
   phone are synthetic keydown events, so they obey every rule the keyboard does. Config:
   `userData/remote.json` {enabled, port, token}. The TV build drops `remote.js`.
+  Settings > Start Joudify with Windows = `app.setLoginItemSettings` with `--hidden` (packaged
+  build only; tests fake it and use `IPTV_HIDDEN`): the window starts minimized, the page gets
+  `?quiet=1` (`P.quietStart`: no auto-play, no resume) and a `play` / `key` / `text` call from the
+  phone restores the window. The phone page cannot be a real installable PWA or work offline:
+  it is plain HTTP on a LAN address, so no service worker; it retries every 5 s instead.
 - Lists: `loadType` reads IndexedDB first, else downloads in the worker; cache is refreshed
   in the background after 12 h. M3U playlists fill all three types from one download.
 - Live playback: tries the saved format (HLS or MPEG-TS). If it never starts, tries the other

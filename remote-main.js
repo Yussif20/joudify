@@ -34,6 +34,20 @@ let server = null, port = 0, code = '', wrong = 0, lockedUntil = 0;
 let streams = [];            // open event streams (phones)
 let lastState = null;        // last state the app sent
 let calls = {}, callId = 0;  // rpc calls waiting for the app's answer
+const TEST = !!process.env.IPTV_TEST;
+let testAuto = false;        // tests never touch the real Windows start-up list
+
+// Start with Windows, minimized, so a phone can connect without anyone opening Joudify first.
+const canAutostart = () => TEST || (app.isPackaged && process.platform === 'win32');
+function autostart() {
+  if (TEST) return testAuto;
+  try { return canAutostart() && !!app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin; } catch (e) { return false; }
+}
+function setAutostart(on) {
+  if (TEST) { testAuto = !!on; return; }
+  if (!canAutostart()) return;
+  try { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] }); } catch (e) {}
+}
 
 const cfgFile = () => path.join(app.getPath('userData'), 'remote.json');
 function load() {
@@ -87,6 +101,7 @@ function info() {
   return {
     enabled: cfg.enabled, running: on, url: url, others: ips.slice(1), code: on ? code : '',
     qr: url ? qrDataUrl(url + '#t=' + cfg.token) : '', phones: streams.length,
+    canAutostart: canAutostart(), autostart: autostart(),
     error: cfg.enabled && !on ? 'Could not open the remote port' : (on && !ips.length ? 'This PC is not on a home network' : '')
   };
 }
@@ -113,6 +128,7 @@ function callApp(m, p, cb) {
   const id = ++callId;
   const timer = setTimeout(() => { delete calls[id]; cb({ error: 'Joudify did not answer' }); }, 20000);
   calls[id] = (r) => { clearTimeout(timer); delete calls[id]; cb(r); };
+  if (w.isMinimized() && /^(play|key|text)$/.test(m)) w.restore();   // show what the phone is doing
   w.webContents.send('remote-call', { id: id, m: String(m || ''), p: p && typeof p === 'object' ? p : {} });
 }
 
@@ -186,7 +202,7 @@ exports.init = function (winGetter) {
   ipcMain.handle('remote-info', () => info());
   ipcMain.handle('remote-set', (e, on) => new Promise((resolve) => {
     cfg.enabled = !!on; save();
-    if (cfg.enabled) start(() => resolve(info())); else { stop(); resolve(info()); }
+    if (cfg.enabled) start(() => resolve(info())); else { stop(); setAutostart(false); resolve(info()); }
   }));
   ipcMain.handle('remote-reset', () => {      // forget every paired phone
     cfg.token = crypto.randomBytes(16).toString('hex'); save();
@@ -194,6 +210,7 @@ exports.init = function (winGetter) {
     newCode();
     return info();
   });
+  ipcMain.handle('remote-autostart', (e, on) => { setAutostart(!!on); return info(); });
   ipcMain.on('remote-reply', (e, id, result) => { if (calls[id]) calls[id](result); });
   ipcMain.on('remote-state', (e, json) => {
     if (typeof json !== 'string' || json.length > 20000) return;

@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('pcBridge', {
     info: () => ipcRenderer.invoke('remote-info'),
     set: (on) => ipcRenderer.invoke('remote-set', !!on),
     reset: () => ipcRenderer.invoke('remote-reset'),
+    autostart: (on) => ipcRenderer.invoke('remote-autostart', !!on),
     onInfo: (cb) => ipcRenderer.on('remote-info', (e, i) => cb(i)),
     onCall: (cb) => ipcRenderer.on('remote-call', (e, c) => cb(c)),
     reply: (id, result) => ipcRenderer.send('remote-reply', id, result),

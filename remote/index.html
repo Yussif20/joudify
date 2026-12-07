@@ -29,8 +29,11 @@
 <section id="app" class="screen hidden">
   <header>
     <img src="icon.png" alt=""><b>Joudify</b>
+    <button id="addBtn" class="hidden">Install</button>
     <span id="status" class="status off">Connecting</span>
   </header>
+
+  <div id="offline" class="hidden"><b>Looking for Joudify on the PC...</b><br>Turn the PC on and open Joudify. This page connects by itself.</div>
 
   <div id="now" class="hidden">
     <div id="nowTop">
@@ -103,7 +106,7 @@
 </section>
 
 <!-- movie actions -->
-<div id="sheet" class="hidden"><div id="sheetBox"><div id="sheetTitle" dir="auto"></div><div id="sheetBtns"></div></div></div>
+<div id="sheet" class="hidden"><div id="sheetBox"><div id="sheetTitle" dir="auto"></div><p id="sheetNote" class="dim hidden"></p><div id="sheetBtns"></div></div></div>
 
 <div id="toast" class="hidden"></div>
 <script src="remote.js"></script>
