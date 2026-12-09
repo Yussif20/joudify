@@ -8,3 +8,4 @@ dist-new*/
 android/sign/
 android/out/
 remote/*.apk
+share/
