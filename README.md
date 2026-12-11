@@ -137,11 +137,16 @@ volume while something is playing. Developers: `npm run apk` builds it (Android 
 If the phone cannot open the address, allow Joudify when Windows Firewall asks (Private networks).
 **Settings > Disconnect all phones** makes every phone pair again. The phone never receives the
 subscription login or stream addresses, only names and pictures. It is off until you switch it on,
-and answers only devices on the home network. PC only for now.
+and answers only devices on the home network.
+
+**On the TV too:** the TV version has the same Settings > Phone remote (see `..\lg-iptv\README.md`).
+The phone page and the Android app work with both; the Android app keeps a pairing for each and
+its **Switch** button chooses between the PC and the TV. Pairing with one never unpairs the other.
 
 ## TV version
 
-`npm run tv` builds the LG webOS TV app from this same code into `..\lg-iptv\app`.
+`npm run tv` builds the LG webOS TV app from this same code into `..\lg-iptv\app` (and the phone
+remote's helper into `..\lg-iptv\service`).
 See `..\lg-iptv\README.md` for installing it on the TV and the remote keys.
 
 ## Smooth playback

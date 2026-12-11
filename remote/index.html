@@ -19,7 +19,7 @@
 <section id="pair" class="screen hidden">
   <img class="biglogo" src="icon.png" alt="">
   <h1>Joudify Remote</h1>
-  <p class="dim">Type the 6-digit code shown on the PC<br>(Settings &gt; Connect a phone).</p>
+  <p class="dim">Type the 6-digit code shown on the <span class="dev">PC</span><br>(Settings &gt; Connect a phone).</p>
   <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="Pairing code">
   <button id="pairGo" class="primary wide">Connect</button>
   <p id="pairMsg" class="err"></p>
@@ -30,10 +30,11 @@
   <header>
     <img src="icon.png" alt=""><b>Joudify</b>
     <button id="addBtn" class="hidden">Install</button>
+    <button id="swBtn" class="hidden">Switch</button>
     <span id="status" class="status off">Connecting</span>
   </header>
 
-  <div id="offline" class="hidden"><b>Looking for Joudify on the PC...</b><br>Turn the PC on and open Joudify. This page connects by itself.</div>
+  <div id="offline" class="hidden"><b>Looking for Joudify on the <span class="dev">PC</span>...</b><br>Turn the <span class="dev">PC</span> on and open Joudify. This page connects by itself.</div>
 
   <div id="now" class="hidden">
     <div id="nowTop">

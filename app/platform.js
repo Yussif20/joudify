@@ -94,6 +94,8 @@
     textSizes: true,             /* Settings > Text size */
     hasLock: false,          /* the Lock button (blocks keys and mouse until its icon is clicked) is switched off */
     canHold: true,           /* playbackRate 0 holds the picture while the buffer refills */
+    deviceName: 'PC',
+    remoteNote: 'If the phone cannot open the address, allow Joudify in the Windows Firewall question (Private networks).',
     hasRemote: !!(B && B.remote),  /* phone remote over the home network (remote-main.js, app/remote.js) */
     remote: B && B.remote,
     quietStart: /[?&]quiet=1/.test(location.search),   /* started minimized by Windows: do not play anything by itself */

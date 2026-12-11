@@ -976,6 +976,127 @@ tests.remote = async () => {
   await t2.close();
 };
 
+/* The TV's phone remote: the TV build in Electron, its JS service (tv/service) under Node with a
+   stand-in for the TV's message bus (test/fake-webos, test/luna-shim.js), and a phone over HTTP. */
+tests.tvremote = async () => {
+  if (process.env.IPTV_EXE) { console.log('  (skipped for a packaged PC build)'); return; }
+  const cp = require('child_process');
+  const LUNA = 8796, PORT = 8797, base = 'http://127.0.0.1:' + PORT;
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-tvr-')), svc = out + '-service';
+  cp.execFileSync(process.execPath, [path.join(ROOT, 'build', 'make-tv.js'), out]);
+  check('TV build packs the service with the phone page', ['service.js', 'server.js', 'services.json', 'package.json', 'qrcode.js', 'page/index.html', 'page/remote.js', 'page/fonts/outfit-latin.woff2'].every((f) => fs.existsSync(path.join(svc, f)))
+    && fs.existsSync(path.join(out, 'remote.js')));
+  check('service code is plain enough for the TV (Node 8)', ['service.js', 'server.js'].every((f) => { try { require('acorn').parse(fs.readFileSync(path.join(svc, f), 'utf8'), { ecmaVersion: 2017 }); return true; } catch (e) { console.log('  ' + f + ': ' + e.message); return false; } }));
+  fs.writeFileSync(path.join(out, 'luna-shim.js'), fs.readFileSync(path.join(__dirname, 'luna-shim.js'), 'utf8').split('LUNA_PORT').join(LUNA).split('REMOTE_PORT').join(PORT));
+  fs.writeFileSync(path.join(out, 'index.html'), fs.readFileSync(path.join(out, 'index.html'), 'utf8').replace('<script src="platform.js">', '<script src="luna-shim.js"></script>\n<script src="platform.js">'));
+  const service = cp.spawn(process.execPath, ['service.js'], { cwd: svc, env: Object.assign({}, process.env, { NODE_PATH: path.join(__dirname, 'fake-webos'), LUNA_PORT: String(LUNA) }) });
+  let svcErr = '';
+  service.stderr.on('data', (d) => { svcErr += d; });
+  await new Promise((r) => service.stdout.once('data', r));
+  const t = await launch(null, { IPTV_APP_DIR: out });
+  try {
+    const post = async (p, body, tok) => {
+      const r = await fetch(base + p, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { 'X-Token': tok } : {}), body: JSON.stringify(body) });
+      return { status: r.status, body: await r.json().catch(() => ({})) };
+    };
+    const luna = async (m, body, sender) => (await fetch('http://127.0.0.1:' + LUNA + '/' + m, { method: 'POST', headers: { 'X-Sender': sender }, body: JSON.stringify(body) })).json();
+    await login(t);
+    check('TV platform with the remote', await t.ev(() => window.IPTV.plat.name === 'tv' && window.IPTV.plat.hasRemote));
+    check('TV remote is off until switched on', await fetch(base + '/').then(() => false, () => true));
+    await t.tab('settings'); await openRow(t, 'Phone remote');
+    await t.pg.waitForSelector('#remoteBox .rcode');
+    const code = (await t.text('#remoteBox .rcode')).replace(/[^0-9]/g, '');
+    const box = await t.text('#remoteBox');
+    check('TV pairing box: QR code, address, 6-digit code, TV wording', code.length === 6 && await t.pg.locator('#remoteBox .rqr img').count() === 1 && (await t.text('#remoteBox .raddr')).includes(':' + PORT)
+      && /same Wi-Fi as this TV/.test(box) && /while Joudify is open on the TV/.test(box) && !/Windows|PC/.test(box));
+    await t.shot('tv-remote-pair');
+    await t.ev(() => { const e = new Event('keydown', { bubbles: true, cancelable: true }); Object.defineProperty(e, 'keyCode', { value: 461 }); document.body.dispatchEvent(e); }); await sleep(150);
+    check('Back closes the pairing box', !(await t.pg.isVisible('#remoteBox')));
+    check('no "start with Windows" row on the TV', await t.ev(() => window.IPTV.V.viewItems().every((r) => r.n.indexOf('Windows') < 0) && window.IPTV.V.viewItems().some((r) => r.n.indexOf('Connect a phone') === 0)));
+
+    const page = await fetch(base + '/');
+    check('TV serves the phone page with a strict CSP', page.status === 200 && (await page.text()).includes('Joudify Remote') && /script-src 'self'/.test(page.headers.get('content-security-policy') || ''));
+    check('TV serves script, style, icon and font', (await Promise.all(['/remote.js', '/remote.css', '/icon.png', '/manifest.json', '/fonts/outfit-latin.woff2'].map((p) => fetch(base + p).then((r) => r.status)))).every((x) => x === 200));
+    check('TV serves nothing else', (await Promise.all(['/service.js', '/server.js', '/fonts/..%2fservice.js', '/page/index.html'].map((p) => fetch(base + p).then((r) => r.status)))).every((x) => x === 404));
+    check('TV drops a request with a foreign Host header', await new Promise((res) => {
+      const rq = require('http').get({ host: '127.0.0.1', port: PORT, path: '/', headers: { Host: 'evil.example' } }, () => res(false));
+      rq.on('error', () => res(true));
+    }));
+    check('TV commands need pairing', (await post('/api/rpc', { m: 'hello' })).status === 401 && (await fetch(base + '/api/events?t=nope')).status === 401);
+    const N = '00112233445566778899aabbccddeeff';
+    const ping = await (await fetch(base + '/api/ping?n=' + N)).json();
+    check('TV answers the finder and says it is a TV', ping.joudify === 1 && ping.kind === 'tv' && /^[0-9a-f]{64}$/.test(ping.proof));
+    check('TV refuses a wrong code', (await post('/api/pair', { code: code === '000000' ? '000001' : '000000' })).status === 403);
+    const paired = await post('/api/pair', { code });
+    const tok = paired.body.token || '';
+    check('TV pairs with the right code, once', paired.status === 200 && tok.length === 32 && (await post('/api/pair', { code })).status === 403
+      && ping.proof === require('crypto').createHmac('sha256', tok).update(N).digest('hex'));
+    check('the TV app keeps the pairing in its own storage', await t.ev((x) => JSON.parse(localStorage.getItem('iptv.remote')).token === x, tok));
+    const classes = path.join(ROOT, 'android', 'out', 'classes');
+    if (fs.existsSync(path.join(classes, 'com', 'yusif', 'joudifyremote', 'Finder.class'))) {
+      const finder = (...a) => cp.spawnSync('java', ['-cp', classes, 'com.yusif.joudifyremote.Finder'].concat(a), { encoding: 'utf8' }).stdout.trim();
+      check('Android finder: knows the TV among several pairings', finder('127.0.0.1', String(PORT), 'a'.repeat(32), tok, 'b'.repeat(32)) === '127.0.0.1:' + PORT + ' proven tv');
+      check('Android finder: a TV it is not paired with gets no token', finder('127.0.0.1', String(PORT), 'a'.repeat(32)) === '127.0.0.1:' + PORT + ' unproven tv');
+    } else console.log('  (Android app not built here: finder checks skipped)');
+
+    const rpc = async (m, p) => (await post('/api/rpc', { m, p }, tok)).body;
+    const hello = await rpc('hello');
+    check('TV hello: sections, device name, no volume', hello.ok === 1 && hello.types.join() === 'live,vod,series,fav,recent' && hello.device === 'TV' && hello.hasVolume === false);
+    const live = await rpc('list', { type: 'live', cat: '*', offset: 0, limit: 10 });
+    const vod = await rpc('list', { type: 'vod' });
+    check('TV lists', live.items.length === 10 && live.total > 10 && vod.items.length > 0);
+    const all = JSON.stringify([hello, live, vod]);
+    check('nothing sent from the TV holds the login or a stream address', !all.includes('p@ss') && !all.includes('/live/') && !all.includes('/movie/') && !all.includes('m3u8') && !/"(url|u|x|c)":/.test(all) && !/"id":"?[0-9]/.test(JSON.stringify([live, vod])));
+    check('play a channel on the TV from the phone', (await rpc('play', { sig: live.sig, idx: 2, k: live.items[2].k })).ok === 1 && await t.playing(0.3)
+      && (await t.text('#osdTitle')).includes(live.items[2].n));
+    const ev = await fetch(base + '/api/events?t=' + tok);
+    const reader = ev.body.getReader(); let buf = '';
+    for (let i = 0; i < 20 && !/data: .*"now"/.test(buf); i++) buf += Buffer.from((await reader.read()).value || []).toString();
+    const st = JSON.parse((/data: (.*"now".*)/.exec(buf) || [0, '{}'])[1]);
+    check('the phone is told what plays on the TV', st.screen === 'player' && st.now && st.now.n === live.items[2].n && st.vol == null && !JSON.stringify(st).includes('p@ss'));
+    await sleep(400);
+    check('the TV counts connected phones', await t.ev(() => new Promise((r) => window.IPTV.plat.remote.info().then((i) => r(i.phones)))) === 1);
+    await reader.cancel();
+    await rpc('ctl', { a: 'next' }); await sleep(300);
+    check('next channel on the TV', (await t.text('#osdTitle')).includes(live.items[3].n));
+    check('volume is refused politely on the TV', (await rpc('ctl', { a: 'volBy', v: 0.05 })).ok === 1 && await t.ev(() => window.IPTV.ui.screen === 'player'));
+    check('stop on the TV', (await rpc('ctl', { a: 'stop' })).ok === 1 && await t.ev(() => window.IPTV.ui.screen === 'main'));
+    await t.tab('live');
+    await rpc('key', { name: 'down' }); await sleep(150);
+    check('arrow keys reach the TV app', await t.ev(() => window.IPTV.ui.zone !== 'tabs'));
+    await rpc('key', { name: 'back' }); await sleep(150);
+    check('Back from the phone is the TV remote\'s Back', await t.ev(() => window.IPTV.ui.zone === 'tabs'));
+    check('typing needs a text box on the TV', /on the TV first/.test((await rpc('text', { value: 'x' })).error || ''));
+
+    /* the real page in a phone-sized window says TV */
+    const phone = await t.app.evaluate(async ({ BrowserWindow }, url) => {
+      const w = new BrowserWindow({ width: 400, height: 820, show: true, webPreferences: { partition: 'phone-tv' } });
+      await w.loadURL(url); return w.id;
+    }, base + '/#t=' + tok);
+    const pp = (await t.app.windows()).find((w) => w.url().indexOf(base) === 0) || (await t.app.waitForEvent('window'));
+    await pp.waitForSelector('#app:not(.hidden)');
+    await pp.waitForFunction(() => document.querySelector('.dev').textContent === 'TV');
+    await pp.waitForFunction(() => document.getElementById('status').className.indexOf('on') >= 0);
+    check('phone page: connected to the TV, no volume row, no Switch outside the app', !(await pp.isVisible('#volRow')) && !(await pp.isVisible('#swBtn')) && (await pp.innerText('#offline')).includes('on the TV'));
+    await pp.screenshot({ path: path.join(__dirname, 'out', 'phone-tv.png') });
+    await t.app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).destroy(), phone);
+
+    check('only the Joudify app may talk to the service', (await luna('reset', {}, 'com.other.app')).returnValue === false && (await luna('open', {}, 'com.other.app')).token === undefined
+      && (await rpc('hello')).ok === 1);
+    await t.tab('settings'); await openRow(t, 'Disconnect all phones'); await t.keys('Enter'); await sleep(500);
+    check('disconnect all phones on the TV: the old pairing stops working', (await post('/api/rpc', { m: 'hello' }, tok)).status === 401
+      && await t.ev((x) => { const c = JSON.parse(localStorage.getItem('iptv.remote')); return c.token.length === 32 && c.token !== x; }, tok));
+    await openRow(t, 'Phone remote'); await sleep(500);
+    check('switching the TV remote off closes the port', await fetch(base + '/').then(() => false, () => true) && await t.ev(() => !JSON.parse(localStorage.getItem('iptv.remote')).enabled));
+    await openRow(t, 'Phone remote'); await t.pg.waitForSelector('#remoteBox .rcode');
+    check('and on again', (await fetch(base + '/')).status === 200);
+    await t.close(); await sleep(700);
+    check('closing the TV app stops the remote', await fetch(base + '/').then(() => false, () => true));
+    check('the service reported no errors', svcErr === '');
+    if (svcErr) console.log(svcErr);
+  } finally { service.kill(); try { await t.close(); } catch (e) {} }
+};
+
 tests.migrate = async () => {
   const t = await launch(); await t.pg.waitForSelector('#login:not(.hidden)');
   await t.ev((srv) => {     // what the previous version of the app left behind

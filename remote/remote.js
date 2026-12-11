@@ -1,5 +1,5 @@
-/* Joudify phone remote: the page a phone opens from the PC (served by remote-main.js).
-   It talks to the PC only: POST /api/rpc (commands), GET /api/events (what is on screen).
+/* Joudify phone remote: the page a phone opens from the PC (served by remote-main.js) or from
+   the TV (served by tv/service/server.js, same protocol). It talks to that device only: POST /api/rpc (commands), GET /api/events (what is on screen).
    It never gets a stream address or a login, only names, pictures and item keys. */
 (function () {
   'use strict';
@@ -14,6 +14,7 @@
   var eps = { sig: '', items: [], seasons: [], season: '' };
   var APP = window.JoudifyApp || null;   /* set when this page runs inside the Android app (android/) */
   var wasLost = false, lostFor = 0;
+  var DEV = 'PC';   /* what this page controls: 'PC', or 'TV' when the TV's service says so */
   var seeking = false, toastTimer = null, qTimer = null, typeTimer = null, navSig = '';
 
   function el(tag, cls, text) {
@@ -28,6 +29,11 @@
     t.textContent = msg; show(t, true);
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { show(t, false); }, 2600);
+  }
+  function setDev(name) {
+    var n = document.querySelectorAll('.dev'), i;
+    DEV = name === 'TV' ? 'TV' : 'PC';
+    for (i = 0; i < n.length; i++) n[i].textContent = DEV;
   }
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }
   function clock(s) {
@@ -72,7 +78,7 @@
         $('code').value = '';
         start();
       })
-      .catch(function () { $('pairMsg').textContent = 'Cannot reach the PC. Is Joudify open?'; });
+      .catch(function () { $('pairMsg').textContent = 'Cannot reach the ' + DEV + '. Is Joudify open?'; });
   }
 
   /* ---------- talking to the PC ---------- */
@@ -86,7 +92,7 @@
   /* a command whose only answer is "ok" or an error to show */
   function cmd(m, p) {
     return rpc(m, p).then(function (r) { if (r && r.error) toast(r.error); return r; })
-      .catch(function (e) { if (e.message !== 'unpaired') toast('Cannot reach the PC'); return { error: 1 }; });
+      .catch(function (e) { if (e.message !== 'unpaired') toast('Cannot reach the ' + DEV); return { error: 1 }; });
   }
   function setStatus() {
     var s = $('status');
@@ -156,7 +162,7 @@
   }
   function drawRemote() {
     var s = state || {}, hint = '', inp = s.input, box = $('typeIn');
-    if (s.screen === 'login') hint = 'Sign in on the PC';
+    if (s.screen === 'login') hint = 'Sign in on the ' + DEV;
     else if (s.screen === 'profiles') hint = 'Who is watching? Choose with the arrows and OK';
     else if (s.screen === 'timeup') hint = 'Screen time is over for today';
     else if (s.screen === 'player') hint = 'Now playing';
@@ -166,7 +172,7 @@
     if (s.vol != null) $('bMute').textContent = s.muted ? 'Unmute' : 'Mute (' + s.vol + '%)';
     show($('typeForm'), !!inp);
     if (inp) {
-      $('typeLabel').textContent = 'Type on the PC' + (inp.ph ? ': ' + inp.ph : '');
+      $('typeLabel').textContent = 'Type on the ' + DEV + (inp.ph ? ': ' + inp.ph : '');
       box.type = inp.secret ? 'password' : 'text';
       if (document.activeElement !== box && !inp.secret) box.value = inp.v;
     }
@@ -228,7 +234,7 @@
     }).catch(function (e) {
       if (req !== list.req) return;
       list.loading = false;
-      $('more').textContent = e.message === 'unpaired' ? '' : 'Cannot reach the PC';
+      $('more').textContent = e.message === 'unpaired' ? '' : 'Cannot reach the ' + DEV;
     });
   }
   function nearEnd() { var m = document.querySelector('main'); return m.scrollHeight - m.scrollTop - m.clientHeight < 600; }
@@ -274,7 +280,7 @@
     var it = from.items[idx];
     buzz();
     cmd('play', { sig: from.sig, idx: idx, k: it.k, fromStart: !!fromStart }).then(function (r) {
-      if (r && r.ok) toast('Playing on the PC: ' + it.n);
+      if (r && r.ok) toast('Playing on the ' + DEV + ': ' + it.n);
     });
   }
   function toggleFav(idx, node) {
@@ -304,7 +310,7 @@
     if (it.t === 'series') return openSeries(idx);
     if (it.t === 'live') return play(list, idx);
     if (it.p) { btns.push(['Resume from ' + clock(it.p), function () { play(list, idx); }]); btns.push(['Play from the start', function () { play(list, idx, true); }]); }
-    else btns.push(['Play on the PC', function () { play(list, idx); }]);
+    else btns.push(['Play on the ' + DEV, function () { play(list, idx); }]);
     if (!(state && state.kid) && isGrid()) btns.push([it.f ? 'Remove from favorites' : 'Add to favorites', function () { toggleFav(idx); }]);
     sheet(it.n, btns);
   }
@@ -324,7 +330,7 @@
       });
       show($('seasons'), eps.seasons.length > 1);
       drawEps();
-    }).catch(function () { $('epsList').textContent = ''; $('epsList').appendChild(el('div', 'empty', 'Cannot reach the PC')); });
+    }).catch(function () { $('epsList').textContent = ''; $('epsList').appendChild(el('div', 'empty', 'Cannot reach the ' + DEV)); });
   }
   function drawEps() {
     var box = $('epsList'), n = 0;
@@ -462,13 +468,20 @@
     var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
     if (hasApk) {
       sheet('Install the Joudify Remote app', [['Download the app', function () { location.href = '/joudify-remote.apk'; }]],
-        'The app opens even when the PC is off and finds the PC by itself.\n\n1. Tap Download, then open the downloaded file.\n2. Android asks to allow installing from this browser: allow it once.\n3. Tap Install, then open Joudify Remote.');
+        'The app opens even when the ' + DEV + ' is off and finds it by itself.\n\n1. Tap Download, then open the downloaded file.\n2. Android asks to allow installing from this browser: allow it once.\n3. Tap Install, then open Joudify Remote.');
       return;
     }
     sheet('Put Joudify Remote on the home screen', [], ios
       ? '1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nIt then opens from its own icon, like an app.'
       : '1. Tap the \u22EE menu of the browser (top right).\n2. Tap "Add to Home screen" (or "Install app").\n3. Tap Add.\n\nIt then opens from its own icon, like an app, and connects by itself.');
   });
+
+  /* inside the Android app: "Switch" looks for another Joudify (the PC and the TV can both have one) */
+  show($('swBtn'), !!(APP && APP.switchDevice));
+  $('swBtn').addEventListener('click', function () { if (APP && APP.switchDevice) APP.switchDevice(); });
+
+  /* PC or TV? Only the TV's service names itself; no answer means PC. */
+  fetch('/api/ping').then(function (r) { return r.json(); }).then(function (r) { if (r && r.kind === 'tv') setDev('TV'); }).catch(function () {});
 
   /* ---------- go ---------- */
   readToken();

@@ -39,6 +39,9 @@ A personal IPTV player (Xtream Codes and M3U) with two builds:
     app/fonts/            bundled Outfit (Latin) and Tajawal (Arabic), SIL OFL, licences alongside
     app/lib/              vendored hls.js and mpegts.js (PC only)
     tv/                   TV-ONLY. platform.js and appinfo.json for the webOS build
+    tv/service/           TV-ONLY. The phone remote's JS service (Node 8 on the TV, not ES5 but
+                          nothing newer than Node 8): server.js = HTTP server, same protocol as
+                          remote-main.js; service.js = glue to the app over luna
     build/make-tv.js      assembles the TV app (npm run tv)
     test/                 mock.js (mock server), run.js (Playwright + Electron), check-es5.js
 
@@ -111,6 +114,20 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
   `window.joudifyVol` / `window.joudifyBack`. `android/sign/` holds the signing key (git-ignored;
   losing it means phones must uninstall before they can update). Build the APK before `npm run
   dist` so the installer carries it; `node test/run.js remote` runs the finder on the PC's JVM.
+- Phone remote on the TV (`P.hasRemote` when `PalmServiceBridge` exists): a webOS app cannot
+  listen, so `tv/service` is packed with it (`ares-package app service`). `tv/platform.js`
+  `lunaRemote()` has the shape of `pcBridge.remote` and holds one subscribed luna call
+  (`open {token, port}`); the service answers on it with `{info, token}` and `{call}`, the app
+  sends `reply`, `state`, `reset`, `close`. The service refuses any sender but the app, and
+  stops the server when that call is cancelled (app closed). Setting + token:
+  localStorage `iptv.remote`. **remote-main.js is not shared with the TV on purpose: a change
+  to the protocol must be made in both it and tv/service/server.js**, and the PC `remote` tests
+  must stay green. Texts name the device with `P.deviceName`; `P.remoteKeys` (TV: back = 461);
+  the TV's `/api/ping` adds `kind: 'tv'` (the page and the Android app say "TV" from that).
+  Android app: one token per paired device (`tokens` pref), `forget()` drops only the token of
+  the device on screen, `switchDevice()` (the page's Switch button) offers every Joudify found.
+  `node test/run.js tvremote` runs the TV build + the real service under Node with a stand-in
+  luna bus (`test/fake-webos`, `test/luna-shim.js`).
 - Lists: `loadType` reads IndexedDB first, else downloads in the worker; cache is refreshed
   in the background after 12 h. M3U playlists fill all three types from one download.
 - Live playback: tries the saved format (HLS or MPEG-TS). If it never starts, tries the other
@@ -182,7 +199,9 @@ things to check on the TV is in `..\lg-iptv\CLAUDE.md`.
   (also: whether the provider allows a download and a stream at the same time).
 - Android app: built and its finder tested on the PC, but there is no emulator here: the
   WebView shell is only proven on the owner's phone.
-- Phone remote: PC only (whether a webOS app can listen for connections is untested); plain
+- Phone remote on the TV: works only while Joudify is open there; no volume from the phone.
+  The Android app's chooser and Switch are compiled but not yet tried on a phone.
+- Phone remote: plain
   HTTP on the home network, so anyone already on the Wi-Fi who sees the 6-digit code can pair.
 - Downloads: no HLS (.m3u8) items, no live recording, no automatic downloads, PC only.
 - No EPG for M3U playlists (would need XMLTV). No Stalker portals.

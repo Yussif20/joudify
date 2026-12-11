@@ -10,6 +10,8 @@
   var boxOpen = false, lists = {}, listOrder = [], lastSent = '', stateTimer = null;
   var KEYS = { up: 38, down: 40, left: 37, right: 39, ok: 13, back: 27, pgup: 33, pgdn: 34, home: 36, end: 35 };
   var LIBS = { live: 1, vod: 1, series: 1 };
+  var DEV = P.deviceName || 'PC', k;
+  if (P.remoteKeys) for (k in P.remoteKeys) if (P.remoteKeys.hasOwnProperty(k)) KEYS[k] = P.remoteKeys[k];
 
   /* ---------- what the phone may see of an item ---------- */
   function card(it) {
@@ -37,8 +39,8 @@
     return null;
   }
   function ready() {
-    if (ui.screen === 'login') return 'Sign in on the PC first';
-    if (ui.screen === 'profiles') return 'Choose a profile on the PC first';
+    if (ui.screen === 'login') return 'Sign in on the ' + DEV + ' first';
+    if (ui.screen === 'profiles') return 'Choose a profile on the ' + DEV + ' first';
     if (ui.screen === 'timeup') return 'Screen time is over for today';
     return '';
   }
@@ -71,7 +73,7 @@
 
   var M = {};
   M.hello = function (p, cb) {
-    cb({ ok: 1, types: types(), kid: A.isKid(), profile: A.profile ? A.profile.name : '', hasVolume: !!P.hasVolume });
+    cb({ ok: 1, types: types(), kid: A.isKid(), profile: A.profile ? A.profile.name : '', hasVolume: !!P.hasVolume, device: DEV });
   };
   M.cats = function (p, cb) {
     var type = String(p.type || '');
@@ -149,7 +151,7 @@
   }
   M.text = function (p, cb) {
     var el = activeInput(), ev;
-    if (!el) return cb({ error: 'Select a text box on the PC first (search, login or a name)' });
+    if (!el) return cb({ error: 'Select a text box on the ' + DEV + ' first (search, login or a name)' });
     el.value = String(p.value == null ? '' : p.value).slice(0, 300);
     ev = document.createEvent('Event'); ev.initEvent('input', true, true); el.dispatchEvent(ev);
     if (p.enter) sendKey(13);
@@ -221,14 +223,14 @@
     else if (!info.running) h += '<p>Starting...</p>';
     else {
       h += '<div class="rcols"><div class="rqr">' + (info.qr ? '<img src="' + A.esc(info.qr) + '" alt="">' : '') + '</div><div class="rtxt">' +
-        '<p><b>1.</b> Connect the phone to the same Wi-Fi as this PC.</p>' +
+        '<p><b>1.</b> Connect the phone to the same Wi-Fi as this ' + DEV + '.</p>' +
         '<p><b>2.</b> Scan the code with the phone camera.</p>' +
         '<p class="rdim">Or open this address in the phone browser and type the code:</p>' +
         '<p class="raddr">' + A.esc(info.url.replace(/^http:\/\//, '').replace(/\/$/, '')) + '</p>' +
         '<p class="rcode">' + A.esc(info.code.slice(0, 3) + ' ' + info.code.slice(3)) + '</p>' +
         '<p class="rdim">' + (info.phones ? info.phones + (info.phones === 1 ? ' phone is' : ' phones are') + ' connected now.' : 'No phone is connected yet.') + '</p>' +
         '</div></div>' +
-        '<p class="rdim">If the phone cannot open the address, allow Joudify in the Windows Firewall question (Private networks).</p>';
+        (P.remoteNote ? '<p class="rdim">' + A.esc(P.remoteNote) + '</p>' : '');
     }
     A.setHtml($('remoteBox'), h + '<div class="hnote">Press ' + A.esc(P.label.back) + ' or click to close</div></div>');
   }

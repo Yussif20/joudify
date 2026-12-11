@@ -1,7 +1,9 @@
-/* Assembles the LG webOS TV app from this repo:  npm run tv  [-- <output folder>]
+/* Assembles the LG webOS TV app from this repo:  npm run tv  [-- <app folder> [<service folder>]]
    Shared files come from app/, the TV-only ones from tv/. The default output is the
    sibling folder ..\lg-iptv\app. An existing config.js there (optional auto-login,
-   may hold a real login) is never read or replaced. */
+   may hold a real login) is never read or replaced.
+   The phone remote's JS service (tv/service + the phone page of remote/) goes next to it, into
+   ..\lg-iptv\service; package the two together:  ares-package app service */
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -9,10 +11,11 @@ const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'app');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, '..', 'lg-iptv', 'app'));
+const SVC = path.resolve(process.argv[3] || (path.basename(OUT) === 'app' ? path.join(OUT, '..', 'service') : OUT + '-service'));
 
 const SHARED = ['core.js', 'parse.js', 'worker.js', 'sources.js', 'views.js', 'player.js', 'input.js',
-  'profiles.js', 'boot.js', 'style.css'];
-const DROP_TAGS = ['lib/hls.min.js', 'lib/mpegts.js', 'downloads.js', 'remote.js'];
+  'profiles.js', 'remote.js', 'boot.js', 'style.css'];
+const DROP_TAGS = ['lib/hls.min.js', 'lib/mpegts.js', 'downloads.js'];
 
 function copy(from, to) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); }
 
@@ -57,4 +60,14 @@ function icon(size, name) {
 icon(80, 'icon.png');
 icon(130, 'largeIcon.png');
 
-console.log('TV app written to ' + OUT);
+/* the phone remote's service: its own code, the phone page it serves, the QR code maker */
+fs.rmSync(SVC, { recursive: true, force: true });
+['service.js', 'server.js', 'package.json', 'services.json'].forEach((f) => copy(path.join(ROOT, 'tv', 'service', f), path.join(SVC, f)));
+['index.html', 'remote.js', 'remote.css', 'manifest.json'].forEach((f) => copy(path.join(ROOT, 'remote', f), path.join(SVC, 'page', f)));
+copy(path.join(SRC, 'icon.png'), path.join(SVC, 'page', 'icon.png'));
+fs.readdirSync(path.join(SRC, 'fonts')).filter((f) => /\.woff2$/.test(f)).forEach((f) => copy(path.join(SRC, 'fonts', f), path.join(SVC, 'page', 'fonts', f)));
+const apk = path.join(ROOT, 'remote', 'joudify-remote.apk');          /* the Android app, if it was built (npm run apk) */
+if (fs.existsSync(apk)) copy(apk, path.join(SVC, 'page', 'joudify-remote.apk'));
+copy(path.join(ROOT, 'node_modules', 'qrcode-generator', 'dist', 'qrcode.js'), path.join(SVC, 'qrcode.js'));
+
+console.log('TV app written to ' + OUT + '\nTV service written to ' + SVC);

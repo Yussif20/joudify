@@ -1,0 +1,1 @@
+{ "id": "com.yusif.myiptv.service", "description": "Joudify phone remote", "services": [ { "name": "com.yusif.myiptv.service" } ] }

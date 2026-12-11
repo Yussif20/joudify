@@ -16,22 +16,31 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/** Finds Joudify on the home network. Plain Java (no Android classes), so it can be tried on a PC. */
+/**
+ * Finds Joudify on the home network: on the PC, on the TV, or both. Plain Java (no Android
+ * classes), so it can be tried on a PC. A phone can be paired with several of them: it keeps one
+ * token for each and only ever hands a token to the device that proves it already knows it.
+ */
 public final class Finder {
     public static final int FIRST_PORT = 8730;   // remote-main.js starts here and moves up if it is taken
     private static final Pattern PROOF = Pattern.compile("\"proof\"\\s*:\\s*\"([0-9a-f]*)\"");
+    private static final Pattern KIND = Pattern.compile("\"kind\"\\s*:\\s*\"tv\"");
 
     public static final class Found {
         public final String host; public final int port;
-        /** true: the PC proved it knows our token, so it is the PC this phone was paired with */
+        /** true: it proved it knows one of our tokens, so this phone was paired with it */
         public final boolean proven;
-        Found(String host, int port, boolean proven) { this.host = host; this.port = port; this.proven = proven; }
+        /** the token it proved ("" when not proven) */
+        public final String token;
+        /** true: Joudify on a TV; false: on a PC */
+        public final boolean tv;
+        Found(String host, int port, String token, boolean tv) { this.host = host; this.port = port; this.token = token; this.proven = token.length() > 0; this.tv = tv; }
+        public String name() { return tv ? "TV" : "PC"; }
     }
 
     private Finder() {}
@@ -43,7 +52,7 @@ public final class Finder {
     }
 
     /** Asks one address "are you Joudify?". Null when it is not, or does not answer in time. */
-    public static Found probe(String host, int port, String token, int timeoutMs) {
+    public static Found probe(String host, int port, List<String> tokens, int timeoutMs) {
         HttpURLConnection c = null;
         try {
             byte[] nb = new byte[16];
@@ -59,14 +68,17 @@ public final class Finder {
             while ((n = in.read(buf)) > 0 && out.size() < 4096) out.write(buf, 0, n);
             String body = out.toString("UTF-8");
             if (!body.contains("\"joudify\":1")) return null;
-            boolean proven = false;
+            String proven = "";
             Matcher m = PROOF.matcher(body);
-            if (token != null && token.length() > 0 && m.find()) {
-                Mac mac = Mac.getInstance("HmacSHA256");
-                mac.init(new SecretKeySpec(token.getBytes("UTF-8"), "HmacSHA256"));
-                proven = hex(mac.doFinal(nonce.getBytes("UTF-8"))).equals(m.group(1));
+            if (tokens != null && m.find() && m.group(1).length() > 0) {
+                for (String token : tokens) {
+                    if (token == null || token.length() == 0) continue;
+                    Mac mac = Mac.getInstance("HmacSHA256");
+                    mac.init(new SecretKeySpec(token.getBytes("UTF-8"), "HmacSHA256"));
+                    if (hex(mac.doFinal(nonce.getBytes("UTF-8"))).equals(m.group(1))) { proven = token; break; }
+                }
             }
-            return new Found(host, port, proven);
+            return new Found(host, port, proven, KIND.matcher(body).find());
         } catch (Exception e) {
             return null;
         } finally {
@@ -92,50 +104,63 @@ public final class Finder {
         return new ArrayList<String>(out);
     }
 
-    private static Found scan(List<String> hosts, final int port, final String token) {
-        final AtomicReference<Found> proven = new AtomicReference<Found>();
-        final AtomicReference<Found> any = new AtomicReference<Found>();
+    private static List<Found> scan(List<String> hosts, final int port, final List<String> tokens) {
+        final List<Found> out = Collections.synchronizedList(new ArrayList<Found>());
         ExecutorService pool = Executors.newFixedThreadPool(48);
         for (final String h : hosts) {
             pool.execute(new Runnable() {
                 public void run() {
-                    if (proven.get() != null) return;
-                    Found f = probe(h, port, token, 450);
-                    if (f == null) return;
-                    if (f.proven) proven.compareAndSet(null, f); else any.compareAndSet(null, f);
+                    Found f = probe(h, port, tokens, 450);
+                    if (f != null) out.add(f);
                 }
             });
         }
         pool.shutdown();
         try { pool.awaitTermination(20, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         pool.shutdownNow();
-        return proven.get() != null ? proven.get() : any.get();
+        return new ArrayList<Found>(out);
+    }
+
+    /** Where Joudify was last time, if it is still there. */
+    public static Found last(String lastHost, int lastPort, List<String> tokens) {
+        if (lastHost == null || lastHost.length() == 0) return null;
+        return probe(lastHost, lastPort > 0 ? lastPort : FIRST_PORT, tokens, 900);
     }
 
     /**
-     * Looks where Joudify was last time, then over the whole home network.
-     * A PC that proves it knows the token wins; otherwise any Joudify (the phone then pairs with the code).
+     * Every Joudify on the home network (a PC, a TV, or both), paired ones first.
+     * The next ports are tried only when the first one has nothing (it moves up when taken).
      */
-    public static Found search(String lastHost, int lastPort, String token) {
-        Found best = null, f;
-        if (lastHost != null && lastHost.length() > 0) {
-            f = probe(lastHost, lastPort > 0 ? lastPort : FIRST_PORT, token, 900);
-            if (f != null && f.proven) return f;
-            best = f;
-        }
+    public static List<Found> searchAll(String lastHost, int lastPort, List<String> tokens) {
+        List<Found> all = new ArrayList<Found>();
+        Found f = last(lastHost, lastPort, tokens);
+        if (f != null) all.add(f);
         List<String> hosts = neighbours();
         for (int port = FIRST_PORT; port < FIRST_PORT + 3; port++) {
-            f = scan(hosts, port, token);
-            if (f != null && f.proven) return f;
-            if (best == null) best = f;
-            if (best != null && (token == null || token.length() == 0)) return best;
+            for (Found x : scan(hosts, port, tokens)) {
+                boolean seen = false;
+                for (Found y : all) if (y.host.equals(x.host)) seen = true;
+                if (!seen) all.add(x);
+            }
+            if (!all.isEmpty()) break;
         }
-        return best;
+        List<Found> out = new ArrayList<Found>();
+        for (Found x : all) if (x.proven) out.add(x);
+        for (Found x : all) if (!x.proven) out.add(x);
+        return out;
     }
 
-    /** Try it on a PC:  java -cp classes com.yusif.joudifyremote.Finder [host port [token]] */
+    /** Try it on a PC:  java -cp classes com.yusif.joudifyremote.Finder [host port [token ...]] */
     public static void main(String[] a) {
-        Found f = a.length >= 2 ? probe(a[0], Integer.parseInt(a[1]), a.length > 2 ? a[2] : "", 1500) : search("", 0, "");
-        System.out.println(f == null ? "not found" : f.host + ":" + f.port + (f.proven ? " proven" : " unproven"));
+        List<String> tokens = new ArrayList<String>();
+        for (int i = 2; i < a.length; i++) tokens.add(a[i]);
+        if (a.length >= 2) {
+            Found f = probe(a[0], Integer.parseInt(a[1]), tokens, 1500);
+            System.out.println(f == null ? "not found" : f.host + ":" + f.port + (f.proven ? " proven" : " unproven") + (f.tv ? " tv" : ""));
+            return;
+        }
+        List<Found> all = searchAll("", 0, tokens);
+        if (all.isEmpty()) System.out.println("not found");
+        for (Found f : all) System.out.println(f.host + ":" + f.port + (f.proven ? " proven" : " unproven") + (f.tv ? " tv" : ""));
     }
 }
