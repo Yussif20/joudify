@@ -27,7 +27,8 @@
     'Put Joudify Remote on the home screen': 'ضع Joudify Remote على الشاشة الرئيسية',
     '1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nIt then opens from its own icon, like an app.': '1. افتح هذه الصفحة في Safari.\n2. اضغط زر المشاركة.\n3. اضغط «إضافة إلى الشاشة الرئيسية».\n\nبعدها يفتح من أيقونته مثل أي تطبيق.',
     '1. Tap the \u22EE menu of the browser (top right).\n2. Tap "Add to Home screen" (or "Install app").\n3. Tap Add.\n\nIt then opens from its own icon, like an app, and connects by itself.': '1. اضغط قائمة \u22EE في المتصفح (أعلى اليمين).\n2. اضغط «إضافة إلى الشاشة الرئيسية» (أو «تثبيت التطبيق»).\n3. اضغط «إضافة».\n\nبعدها يفتح من أيقونته مثل أي تطبيق ويتصل بنفسه.',
-    'Switch account': 'تبديل الحساب', 'Switching to': 'جارٍ التبديل إلى', 'Numbered as in Settings > Accounts and playlists on the': 'الترقيم كما في الإعدادات > الحسابات والقوائم على',
+    'Switch account': 'تبديل الحساب', 'Switch profile': 'تبديل الملف الشخصي', 'Switch profile (now:': 'تبديل الملف الشخصي (الحالي:', 'Choose a profile': 'اختر ملفاً شخصياً',
+    'Kid': 'طفل', 'Type the PIN with the arrows and OK': 'اكتب الرمز بالأسهم ثم OK', 'Switching to': 'جارٍ التبديل إلى', 'Numbered as in Settings > Accounts and playlists on the': 'الترقيم كما في الإعدادات > الحسابات والقوائم على',
     /* index.html */
     'Type the 6-digit code shown on the': 'اكتب الرمز المكوّن من 6 أرقام الظاهر على', '(Settings > Connect a phone).': '(الإعدادات > ربط هاتف).',
     'Connect': 'اتصال', 'Connecting': 'جارٍ الاتصال', 'Install': 'تثبيت', 'Switch': 'تبديل', 'Looking for Joudify on the': 'جارٍ البحث عن Joudify على',
@@ -236,6 +237,8 @@
     $('hint').textContent = hint;
     show($('volRow'), s.vol != null);
     if (s.vol != null) $('bMute').textContent = s.muted ? T('Unmute') : T('Mute (') + s.vol + '%)';
+    show($('profBtn'), s.profs > 1 && s.screen !== 'login' && !s.pin);
+    if (s.profs > 1) $('profBtn').textContent = s.screen === 'profiles' || !s.profile ? T('Choose a profile') : T('Switch profile (now: ') + s.profile + ')';
     show($('accBtn'), s.accs > 1 && s.screen !== 'login');
     if (s.accs > 1) $('accBtn').textContent = T('Switch account (now: Account ') + (s.acc + 1) + ')';
     show($('typeForm'), !!inp);
@@ -546,6 +549,22 @@
     sheet(T('Put Joudify Remote on the home screen'), [], ios
       ? T('1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nIt then opens from its own icon, like an app.')
       : T('1. Tap the \u22EE menu of the browser (top right).\n2. Tap "Add to Home screen" (or "Install app").\n3. Tap Add.\n\nIt then opens from its own icon, like an app, and connects by itself.'));
+  });
+
+  /* profiles: a PIN, when one is wanted, is typed on the device's own pad (with these arrows too) */
+  $('profBtn').addEventListener('click', function () {
+    rpc('profiles').then(function (r) {
+      if (!r || !r.profiles) { toast((r && r.error) || T('Cannot reach the ') + DEV); return; }
+      sheet(T('Switch profile'), r.profiles.filter(function (a) { return !a.on; }).map(function (a) {
+        var idx = r.profiles.indexOf(a);
+        return [a.n + (a.kid ? ' · ' + T('Kid') : '') + (a.lock ? ' · PIN' : ''), function () {
+          cmd('profile', { idx: idx, total: r.profiles.length, n: a.n }).then(function (x) {
+            if (x && x.ok && x.pin) toast(T('Type the PIN with the arrows and OK'));
+            else if (x && x.ok && !x.same) toast(T('Switching to ') + a.n + '...');
+          });
+        }];
+      }));
+    }).catch(function (e) { if (e.message !== 'unpaired') toast(T('Cannot reach the ') + DEV); });
   });
 
   /* accounts: the phone sees them by number only, never their names (those hold the login) */

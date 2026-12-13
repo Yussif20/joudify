@@ -316,6 +316,7 @@
     show($('login'), false); show($('main'), false); show($('timeup'), false); show($('profiles'), true);
     renderProfiles();
   };
+  A.chooseProfile = function (i) { chooseProfile(i); };
   function chooseProfile(i) { var p = A.profiles.list[i]; if (p) { ps.sel = i; renderProfiles(); A.enterProfile(p, ps.first); } }
   A.onKeyProfiles = function (k) {
     var n = A.profiles.list.length;

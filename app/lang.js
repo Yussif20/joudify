@@ -189,7 +189,7 @@
     'This TV cannot play this video format.': 'هذا التلفزيون لا يستطيع تشغيل هذه الصيغة.',
     /* index.html */
     'Search...': 'ابحث...', 'Server': 'الخادم', 'Username': 'اسم المستخدم', 'Password': 'كلمة السر', 'Connect': 'اتصال', 'OK': 'موافق',
-    'Locked · click here to unlock': 'مقفل · انقر هنا لفتح القفل', 'Unlock': 'فتح القفل', 'Type:': 'النوع:', 'Playlist URL': 'عنوان القائمة',
+    'Locked · click here to unlock': 'مقفل · انقر هنا لفتح القفل', 'Unlock': 'فتح القفل', 'Type:': 'النوع:', 'The profiles changed. Open the list again.': 'تغيّرت الملفات الشخصية. افتح القائمة من جديد.', 'Playlist URL': 'عنوان القائمة',
     'My playlist': 'قائمتي', 'Watch downloads (offline)': 'مشاهدة التنزيلات (بدون اتصال)', 'You can watch again tomorrow.': 'يمكنك المشاهدة من جديد غداً.',
     '\u2039 Back': '\u203a رجوع', 'back': 'رجوع', 'search': 'بحث', 'volume': 'مستوى الصوت', 'mute': 'كتم', 'Server replied 404': 'رد الخادم: 404'
   };

@@ -200,6 +200,36 @@
   };
 
   /* ---------- state for the phone ---------- */
+  /* ---------- profiles ----------
+     The phone may ask for another profile, also on "Who's watching?" and "Time is up". The
+     change goes through A.enterProfile, so a PIN is asked on the PC / TV exactly as there
+     (the phone can type it with its arrows; it never sees or sends digits). */
+  function profReady() {
+    if (A.pinOpen()) return T('Enter the PIN on the ') + DEV + T(' first');
+    if (ui.screen === 'login' || !A.profile) return T('Sign in on the ') + DEV + T(' first');
+    return '';
+  }
+  M.profiles = function (p, cb) {
+    var why = profReady(), l = A.profiles.list, out = [], i;
+    if (why) return cb({ error: why });
+    for (i = 0; i < l.length; i++) out.push({ n: l[i].name, kid: l[i].kid ? 1 : 0, lock: l[i].pin ? 1 : 0, on: l[i] === A.profile && ui.screen !== 'profiles' ? 1 : 0 });
+    cb({ profiles: out });
+  };
+  M.profile = function (p, cb) {
+    var why = profReady(), l = A.profiles.list, i = p.idx | 0, t = l[i];
+    if (why) return cb({ error: why });
+    if ((p.total | 0) !== l.length || !t || String(p.n) !== t.name) return cb({ error: T('The profiles changed. Open the list again.') });
+    if (ui.screen === 'profiles') A.chooseProfile(i);
+    else {
+      if (t === A.profile) return cb({ ok: 1, same: 1 });
+      if (A.pickOpen()) A.pickKey(A.K.BACK);
+      if (A.promptOpen()) A.promptDone(false);
+      if (ui.screen === 'player') A.stopPlay();
+      A.enterProfile(t, false);
+    }
+    cb({ ok: 1, pin: A.pinOpen() ? 1 : 0 }); push();
+  };
+
   function state() {
     var pl = A.player, v = $('video'), it = pl.active ? pl.item : null, el = activeInput(), s;
     s = { screen: ui.screen, profile: A.profile ? A.profile.name : '', kid: A.isKid() ? 1 : 0, types: types(), gen: A.gen, lang: A.lang };
@@ -216,6 +246,7 @@
       if (A.imgUrl(it.i)) s.now.i = it.i;
     }
     if (A.pinOpen()) s.pin = 1;
+    if (A.profile && A.profiles.list.length > 1) s.profs = A.profiles.list.length;
     if (A.canManage() && A.accounts.length > 1) { s.accs = A.accounts.length; s.acc = A.accounts.indexOf(A.account); }
     if (P.hasVolume) { s.vol = Math.round((A.settings.vol || 0) * 100); s.muted = A.settings.muted ? 1 : 0; }
     return s;

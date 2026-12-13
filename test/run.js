@@ -1225,6 +1225,64 @@ tests.pins = async () => {
 };
 
 /* Switching between saved accounts from the phone. */
+/* Profiles from the phone: list, switch, and the PIN stays on the device's own pad. */
+tests.remoteprof = async () => {
+  const PORT = 8795, base = 'http://127.0.0.1:' + PORT;
+  const t = await launch(null, { IPTV_REMOTE_PORT: String(PORT) }); await login(t);
+  await t.tab('settings'); await openRow(t, 'Phone remote'); await t.pg.waitForSelector('#remoteBox .rcode');
+  const code = (await t.text('#remoteBox .rcode')).replace(/[^0-9]/g, ''); await t.keys('Escape');
+  const tok = (await (await fetch(base + '/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })).json()).token;
+  const rpc = async (m, p) => (await fetch(base + '/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': tok }, body: JSON.stringify({ m, p }) })).json();
+  const prof = () => t.ev(() => window.IPTV.profile.name), padOpen = () => t.pg.isVisible('#pinpad');
+  check('one profile: nothing to switch', (await rpc('profiles')).profiles.length === 1);
+  await t.ev(() => { const A = window.IPTV; A.profiles.list.push({ id: 'p1', name: 'Sam', kid: false, manage: false }, { id: 'p2', name: 'Lulu', kid: true }); A.profiles.list[0].pin = A.pinMake('2468'); A.profiles.kidPin = A.pinMake('1357'); A.saveProfiles(); });
+  let l = (await rpc('profiles')).profiles;
+  check('the phone gets names, kid and lock marks, never a PIN', l.length === 3 && l[0].on === 1 && l[0].lock === 1 && l[1].n === 'Sam' && l[2].kid === 1 && !/2468|1357|"h"|"pin"/.test(JSON.stringify(l)));
+  check('a stale list is refused', !!(await rpc('profile', { idx: 1, total: 2, n: 'Sam' })).error && !!(await rpc('profile', { idx: 1, total: 3, n: 'Other' })).error);
+  let r = await rpc('profile', { idx: 1, total: 3, n: 'Sam' }); await sleep(300);
+  check('switch to a profile without PIN', r.ok === 1 && !r.pin && await prof() === 'Sam' && await t.ev(() => window.IPTV.ui.screen === 'main'));
+  check('a watch-only profile may still switch profile, but not account', !!(await rpc('accounts')).error);
+  r = await rpc('profile', { idx: 0, total: 3, n: (await rpc('profiles')).profiles[0].n }); await sleep(300);
+  check('a profile with a PIN: the pad opens on the PC, nothing switches yet', r.ok === 1 && r.pin === 1 && await padOpen() && await prof() === 'Sam');
+  check('while the pad is open the phone cannot ask again', !!(await rpc('profile', { idx: 2, total: 3, n: 'Lulu' })).error);
+  for (const d of '2468') await t.keys(d); await sleep(400);
+  check('the right PIN on the PC finishes the switch', !(await padOpen()) && await prof() !== 'Sam');
+  await t.tab('vod'); await t.pg.waitForSelector('#items .cell'); await t.keys('ArrowDown', 'ArrowRight', 'Enter'); await t.pg.waitForSelector('.detail'); await t.keys('Enter');
+  check('movie plays', await t.playing(0.3));
+  r = await rpc('profile', { idx: 2, total: 3, n: 'Lulu' }); await sleep(400);
+  check('switching while a movie plays stops it and enters the kid profile', r.ok === 1 && await prof() === 'Lulu' && await t.ev(() => !window.IPTV.player.active && window.IPTV.ui.screen === 'main'));
+  r = await rpc('profile', { idx: 1, total: 3, n: 'Sam' }); await sleep(300);
+  check('leaving the kid profile from the phone asks the parent PIN on the PC', r.pin === 1 && await padOpen() && /Parent PIN/.test(await t.text('#pinTitle')) && await prof() === 'Lulu');
+  for (const name of ['up', 'left', 'ok', 'right', 'right', 'ok', 'down', 'left', 'ok', 'down', 'left', 'ok']) await rpc('key', { name });   // 1 3 5 7 with the phone's arrows
+  await sleep(500);
+  check('the phone can type it with its arrows', !(await padOpen()) && await prof() === 'Sam');
+
+  /* the real page */
+  const phone = await t.app.evaluate(async ({ BrowserWindow }, url) => {
+    const w = new BrowserWindow({ width: 400, height: 820, show: true, webPreferences: { partition: 'phone-prof' } });
+    await w.loadURL(url).catch(() => {}); return w.id;
+  }, base + '/#t=' + tok);
+  const ph = (await t.app.windows()).find((w) => w.url().indexOf(base) === 0) || (await t.app.waitForEvent('window'));
+  await ph.waitForSelector('#profBtn:not(.hidden)');
+  check('phone page: Switch profile button names the active one', (await ph.innerText('#profBtn')).includes('now: Sam'));
+  await ph.click('#profBtn'); await ph.waitForSelector('#sheet:not(.hidden)');
+  check('the sheet lists the other profiles', await ph.locator('#sheetBtns button').count() === 3 && /Lulu · Kid/.test(await ph.innerText('#sheetBtns')) && /PIN/.test(await ph.innerText('#sheetBtns')) && !(await ph.innerText('#sheetBtns')).includes('Sam'));
+  await ph.screenshot({ path: path.join(__dirname, 'out', 'phone-profiles.png') });
+  await ph.click('#sheetBtns >> text=Lulu');
+  await t.pg.waitForFunction(() => window.IPTV.profile.name === 'Lulu' && window.IPTV.ui.screen === 'main');
+  await ph.waitForFunction(() => document.getElementById('profBtn').textContent.indexOf('now: Lulu') >= 0);
+  check('tapping one switches the PC and the button follows', true);
+  await t.ev(() => window.IPTV.showProfiles()); await sleep(1300);
+  await ph.waitForFunction(() => document.getElementById('profBtn').textContent.indexOf('Choose a profile') >= 0);
+  await ph.click('#profBtn'); await ph.waitForSelector('#sheet:not(.hidden)');
+  check('on "Who is watching?" every profile is offered', await ph.locator('#sheetBtns button').count() === 4);
+  await ph.click('#sheetBtns >> text=Lulu'); await sleep(400);
+  check('and a kid profile is entered from there', await prof() === 'Lulu' && await t.ev(() => window.IPTV.ui.screen === 'main'));
+  await t.app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).destroy(), phone);
+  check('no page errors', t.errors.length === 0);
+  await t.close();
+};
+
 tests.remoteacc = async () => {
   const PORT = 8792, base = 'http://127.0.0.1:' + PORT;
   const t = await launch(null, { IPTV_REMOTE_PORT: String(PORT) }); await login(t);

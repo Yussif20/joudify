@@ -105,7 +105,7 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
   headers, and wants the token on every call. A phone gets the token from the QR code (URL
   fragment) or with the 6-digit code (`POST /api/pair`; 5 wrong tries = new code + 30 s pause).
   `POST /api/rpc {m, p}` goes to `app/remote.js` (methods `hello`, `cats`, `list`, `episodes`,
-  `play`, `fav`, `key`, `text`, `ctl`, `accounts`, `account`); `GET /api/events` streams `state()` once a second when it
+  `play`, `fav`, `key`, `text`, `ctl`, `accounts`, `account`, `profiles`, `profile`); `GET /api/events` streams `state()` once a second when it
   changed. **`card()` in app/remote.js is the only item data that leaves the app: never add a
   stream address, server address, item id or password to it or to `state()`.** Lists are
   addressed by `sig` + index + key, so a stale phone list is refused, not guessed. Keys from the
@@ -115,6 +115,9 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
   "username @ server", so the phone only ever gets "Account 2 (Xtream)", numbered as in
   Settings > Accounts and playlists. A list is tied to `A.gen` (`listGen`): after an account
   switch or reload the phone's old lists are refused.
+  Profiles on the phone (`profiles`, `profile {idx, total, n}`): any profile may ask, also on
+  "Who's watching?" and "Time is up"; the change goes through `A.enterProfile`, so a PIN is asked
+  on the device's pad (the phone's arrows can type it) and the reply only says `pin: 1`.
   Settings > Start Joudify with Windows = `app.setLoginItemSettings` with `--hidden` (packaged
   build only; tests fake it and use `IPTV_HIDDEN`): the window starts minimized, the page gets
   `?quiet=1` (`P.quietStart`: no auto-play, no resume) and a `play` / `key` / `text` call from the

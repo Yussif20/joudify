@@ -169,6 +169,10 @@ install it once. The app opens even when the PC is off, waits, finds the PC on t
 volume while something is playing. Developers: `npm run apk` builds it (Android SDK + a JDK).
 
 If the phone cannot open the address, allow Joudify when Windows Firewall asks (Private networks).
+**Switch profile:** with more than one profile, the Remote tab has a **Switch profile** button.
+A profile with a PIN (or leaving a kid profile) opens the PIN pad on the PC / TV; type it there
+or with the phone's arrows and OK. The phone never sees or sends the PIN itself.
+
 **Switch account:** with more than one saved account, the phone's Remote tab has a **Switch
 account** button. Accounts appear by number ("Account 2"), in the order of Settings > Accounts
 and playlists, because their names contain the login.
