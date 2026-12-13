@@ -81,7 +81,17 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
 - Profiles: `A.profiles` (global, `iptv.profiles`), `A.profile` (active). User data of profile
   `p0` is stored under the account id (as before profiles existed), others under
   `<accountId>.<profileId>` (`A.userKey`). A kid profile has `user.allow` = items + whole
-  categories; parents edit it with K / the smiley icon (`A.toggleKid`). No PIN by design.
+  categories; parents edit it with K / the smiley icon (`A.toggleKid`).
+  Roles: `p0` is the main profile (`A.isMain()`), the only one that manages profiles. A non-kid
+  profile has `manage` (false for new ones; missing = true, for profiles older than roles).
+  **Every settings-like action must check `A.canManage()`** (settings rows, hide category,
+  kid marking, the phone's account switch). PINs: `profile.pin` and `A.profiles.kidPin` are
+  `{s, h}` (salt + `A.hash`), made by `A.pinMake`, checked by `A.pinOk`. Every profile change
+  goes through `A.enterProfile(p, first)` (never call `A.setProfile` directly from UI code): it
+  asks the target's own PIN, else the parent PIN when leaving a kid profile or when a non-kid
+  profile is chosen at start while a kid profile exists. `A.askPin(title, opts, cb)` is the pad
+  (`#pinpad`; `A.pinOpen()`, `A.pinKey`); the keydown handler gives it every key first, and
+  digits are never written into the page or the phone's state (`state().pin` = 1 only).
   Screen time: `iptv.usage.<profileId>` = {day, sec, extra}; `player.js` ticks it every 10 s.
 - Downloads (PC): the page asks `P.dl.start({url, key, item, title, sub, ext})`; `dl-main.js`
   builds the file name itself, stores the stream address encrypted (it contains the login) and

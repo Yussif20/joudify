@@ -159,6 +159,16 @@
   A.profile = A.profiles.list[0];
   A.saveProfiles = function () { A.store.set('profiles', A.profiles); };
   A.isKid = function () { return !!A.profile.kid; };
+  /* Roles. The first profile (p0) is the main one: only it manages the other profiles.
+     A kid profile sees only what was added to it. Any other profile is "normal"; the main
+     profile decides whether it may change settings (manage). Profiles from before roles
+     existed have no `manage` field and keep everything they could do. */
+  A.isMain = function () { return A.profile.id === 'p0'; };
+  A.mainProfile = function () { return A.profiles.list[0]; };
+  A.canManage = function () { return A.profile.id === 'p0' || (!A.profile.kid && A.profile.manage !== false); };
+  /* PINs (4 digits): kept as salt + hash. A family lock, not strong security. */
+  A.pinMake = function (pin) { var s = Math.random().toString(36).slice(2, 10); return { s: s, h: A.hash(s + '|' + pin) + '.' + A.hash(pin + '#' + s) }; };
+  A.pinOk = function (rec, pin) { return !!rec && !!rec.s && rec.h === A.hash(rec.s + '|' + pin) + '.' + A.hash(pin + '#' + rec.s); };
   A.kids = function () { var out = [], i; for (i = 0; i < A.profiles.list.length; i++) if (A.profiles.list[i].kid) out.push(A.profiles.list[i]); return out; };
   /* storage key for one profile's data on one account; the first profile keeps the old key */
   A.userKey = function (accId, p) { p = p || A.profile; return p.id === 'p0' ? accId : accId + '.' + p.id; };

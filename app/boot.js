@@ -72,6 +72,8 @@
     L.adding = false; L.file = null; L.busy = false;
     /* more than one profile and none pinned: ask who is watching */
     if (first && A.profiles.list.length > 1 && !pinned) A.showProfiles(true);
+    /* the profile to start in is protected: ask over the "Who's watching?" screen */
+    else if (first && (A.profile.pin || (A.profiles.kidPin && !A.profile.kid && A.kids().length))) { A.showProfiles(true); A.enterProfile(A.profile, true); }
     else enterMain(first);
   }
 

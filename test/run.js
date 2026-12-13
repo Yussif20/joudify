@@ -712,6 +712,16 @@ tests.tv = async () => {
   await rk(R.BACK); await sleep(150);
   check('Back on the top bar warns before exit', /Back again to exit/.test(await t.text('#toast')));
   await sleep(2600);
+  // the PIN pad with the TV remote: number keys, then arrows + OK, then Back
+  await t.ev(() => window.IPTV.askPin('Test', { check: (p) => p === '4821' }, () => { window.__pin = 'ok'; }));
+  await rk(52, 56, 50, 49); await sleep(300);
+  check('PIN pad: the remote\'s number keys', await t.ev(() => window.__pin === 'ok') && !(await t.pg.isVisible('#pinpad')));
+  await t.ev(() => window.IPTV.askPin('Test', { check: (p) => p === '5566', cancel: () => { window.__pin = 'cancel'; } }, () => { window.__pin = 'ok2'; }));
+  await rk(R.OK, R.OK, R.RIGHT, R.OK, R.OK); await sleep(300);
+  check('PIN pad: arrows and OK', await t.ev(() => window.__pin === 'ok2'));
+  await t.ev(() => window.IPTV.askPin('Test', { cancel: () => { window.__pin = 'cancel'; } }, () => {}));
+  await rk(R.BACK); await sleep(150);
+  check('PIN pad: Back cancels', await t.ev(() => window.__pin === 'cancel') && !(await t.pg.isVisible('#pinpad')));
   // a movie with the TV's own player
   await t.tab('vod'); await t.pg.waitForFunction(() => document.getElementById('itemsHead').textContent.indexOf('30') >= 0);
   await rk(R.DOWN, R.RIGHT, R.OK); await t.pg.waitForSelector('.detail');
@@ -974,6 +984,129 @@ tests.remote = async () => {
   await t2.tab('settings'); await openRow(t2, 'Phone remote'); await sleep(300);
   check('and switches off, with the start-up entry', await fetch(base + '/').then(() => false, () => true) && await t2.ev(() => window.pcBridge.remote.info().then((i) => i.autostart === false)));
   await t2.close();
+};
+
+/* Roles and PINs: own PIN, parent PIN, watch-only profiles, forgotten PIN, the phone. */
+tests.pins = async () => {
+  const PORT = 8793, base = 'http://127.0.0.1:' + PORT;
+  let t = await launch(null, { IPTV_REMOTE_PORT: String(PORT) }); await login(t);
+  const dir = t.dir;
+  const pin = async (d) => { for (const c of d) await t.keys(c); await sleep(320); };
+  const padTitle = () => t.text('#pinTitle'), padOpen = () => t.pg.isVisible('#pinpad');
+  const rows = () => t.ev(() => window.IPTV.V.viewItems().map((r) => r.n + '=' + r.v));
+  const who = async (i) => { await t.ev(() => window.IPTV.showProfiles()); await t.pg.click('.pcard >> nth=' + i); await sleep(250); };
+  const prof = () => t.ev(() => window.IPTV.profile.name);
+  const toProfiles = async () => { await t.tab('settings'); await sleep(200); await openRow(t, 'Profiles (roles'); await sleep(200); };
+  const name = async (v) => { await t.pg.fill('#promptIn', v); await t.keys('Enter'); await sleep(250); };
+
+  check('a profile from before roles existed keeps all its rights', await t.ev(() => { const A = window.IPTV, keep = A.profile; A.profile = { id: 'px', name: 'Old', kid: false }; const r = A.canManage() && !A.isMain(); A.profile = keep; return r; }));
+  await t.tab('settings'); await openRow(t, 'Phone remote'); await t.pg.waitForSelector('#remoteBox .rcode');
+  const code = (await t.text('#remoteBox .rcode')).replace(/[^0-9]/g, ''); await t.keys('Escape');
+  const tok = (await (await fetch(base + '/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })).json()).token;
+  const rpc = async (m, p) => (await fetch(base + '/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': tok }, body: JSON.stringify({ m, p }) })).json();
+  const state = async () => { const ev = await fetch(base + '/api/events?t=' + tok); const rd = ev.body.getReader(); let buf = ''; for (let i = 0; i < 10 && !/data: .*\n/.test(buf); i++) buf += Buffer.from((await rd.read()).value || []).toString(); await rd.cancel(); return JSON.parse((/data: (.*)/.exec(buf) || [0, '{}'])[1]); };
+
+  /* the main profile makes profiles and sets their role */
+  await toProfiles(); 
+  await openRow(t, 'Add a profile'); await name('Sam');
+  let r = await rows();
+  check('a new profile is Normal and watch-only until the main profile says otherwise', r.includes('Role=Normal') && r.some((x) => /^Can change settings.*=Off$/.test(x)));
+  await t.keys('Escape'); await openRow(t, 'Add a kid profile'); await name('Lily');
+  r = await rows();
+  check('a kid profile has the Kid role and no settings switch', r.some((x) => /^Role=Kid/.test(x)) && !r.some((x) => /^Can change/.test(x)));
+  await t.keys('Escape');
+  check('the list shows the roles', (await rows()).join('|').includes('Me=Main') && (await rows()).some((x) => /^Sam=Normal, watch only/.test(x)) && (await rows()).some((x) => /^Lily=Kid/.test(x)));
+
+  /* a PIN for my own profile */
+  await openRow(t, 'Me'); await openRow(t, 'PIN for this profile');
+  check('switching the PIN on opens the pad', await padOpen() && /New PIN for Me/.test(await padTitle()));
+  await pin('1234');
+  check('the new PIN is asked twice', /again/.test(await padTitle()));
+  await pin('1235');
+  check('a different second PIN is refused', (await t.text('#pinMsg')).includes('Not the same') && await padOpen());
+  await pin('1234');
+  r = await rows();
+  check('PIN is on, kept hashed, and can be changed', !(await padOpen()) && r.some((x) => /^PIN for this profile.*=On$/.test(x)) && r.includes('Change the PIN=')
+    && await t.ev(() => { const s = JSON.stringify(window.IPTV.profiles); return /"pin":\{"s":/.test(s) && !/"1234"/.test(s); }));
+  await t.shot('pin-settings');
+  await t.keys('Escape'); await openRow(t, 'Parent PIN'); await pin('5678'); await pin('5678');
+  check('parent PIN switched on', (await rows()).some((x) => /^Parent PIN.*=On$/.test(x)));
+
+  /* a watch-only profile */
+  await who(1);
+  check('Me to Sam needs no PIN', await prof() === 'Sam' && !(await padOpen()));
+  await t.tab('settings'); await t.keys('ArrowDown');
+  r = await rows();
+  check('watch-only Settings: my profile, switch profile, nothing else', r.length === 3 && /^My profile/.test(r[0]) && /^Switch profile/.test(r[1]) && /managed by Me/.test(r[2]));
+  await t.shot('settings-watch-only');
+  await t.tab('live'); await t.keys('ArrowDown', 'ArrowDown', 'h'); await sleep(150);
+  check('watch-only: cannot hide categories or choose what kids see', await t.ev(() => Object.keys(window.IPTV.user.hidden.live).length === 0 && !window.IPTV.canMarkKids()) && await t.pg.locator('.kidb').count() === 0);
+  check('watch-only: the phone cannot switch accounts', /cannot change accounts/.test((await rpc('accounts')).error || '') && /cannot change accounts/.test((await rpc('account', { idx: 0, total: 1 })).error || ''));
+  await t.tab('settings'); await openRow(t, 'My profile');
+  r = await rows();
+  check('My profile: name and PIN only', r.some((x) => /^Name=Sam/.test(x)) && r.some((x) => /^PIN for this profile.*=Off$/.test(x)) && !r.some((x) => /^Role|^Can change|^Delete|^Start the app/.test(x)) && r.some((x) => /^Me manages the profiles/.test(x)));
+  await openRow(t, 'PIN for this profile'); await pin('1111'); await pin('1111');
+  check('Sam sets a PIN for himself', await t.ev(() => !!window.IPTV.profile.pin));
+
+  /* leaving the kid profile */
+  await who(2);
+  check('into the kid profile without a PIN', await prof() === 'Lily');
+  await who(0);
+  check('kid to Me asks for Me\'s own PIN', await padOpen() && /PIN for Me/.test(await padTitle()) && await prof() === 'Lily');
+  await t.shot('pin-pad');
+  await pin('0000');
+  check('a wrong PIN is refused', await padOpen() && (await t.text('#pinMsg')).includes('Wrong PIN') && await prof() === 'Lily');
+  await sleep(1300);   // the state goes out once a second
+  const st = await state();
+  if (st.pin !== 1) console.log('  state', JSON.stringify(st));
+  check('the phone is told a PIN is wanted, never its digits', st.pin === 1 && !/"(1234|0000|0)"|buf/.test(JSON.stringify(st)));
+  check('the phone cannot play past the PIN pad', /PIN/.test((await rpc('play', { sig: 'x', idx: 0, k: 'x' })).error || ''));
+  for (const k of ['up', 'left', 'ok', 'right', 'ok', 'right', 'ok', 'down', 'left', 'left', 'ok']) { await rpc('key', { name: k }); await sleep(60); }
+  await sleep(350);
+  check('the PIN typed with the phone\'s arrows and OK lets Me in', await prof() === 'Me' && !(await padOpen()));
+  await who(1);
+  check('Sam\'s profile asks for Sam\'s PIN', await padOpen() && /PIN for Sam/.test(await padTitle()));
+  await t.keys('Escape'); await sleep(150);
+  check('Cancel leaves the pad, still Me', !(await padOpen()) && await prof() === 'Me' && await t.ev(() => window.IPTV.ui.screen === 'profiles'));
+  await t.keys('Escape');
+  await toProfiles(); await openRow(t, 'Sam'); await openRow(t, 'Remove this profile'); await t.keys('Enter'); await sleep(200);
+  check('the main profile removes another profile\'s PIN', await t.ev(() => !window.IPTV.profiles.list[1].pin) && !(await rows()).some((x) => /^Remove this profile/.test(x)));
+  await who(2); await who(1);
+  check('kid to a profile without its own PIN asks for the parent PIN', await padOpen() && /Parent PIN/.test(await padTitle()));
+  for (let i = 0; i < 5; i++) await pin('0000');
+  check('five wrong PINs make a pause', (await t.text('#pinMsg')).includes('Wait'));
+  await pin('5678');
+  check('during the pause even the right PIN waits', await padOpen() && await prof() === 'Lily');
+  await t.ev(() => { const n = Date.now; Date.now = () => n() + 31000; });
+  await pin('5678');
+  check('after the pause the parent PIN lets Sam in', await prof() === 'Sam' && !(await padOpen()));
+
+  /* forgotten main PIN: the subscription password */
+  await who(0); await t.pg.click('.pforgot'); await t.pg.waitForSelector('#prompt:not(.hidden)');
+  check('the password box hides what is typed', await t.ev(() => document.getElementById('promptIn').type === 'password'));
+  await name('nope');
+  check('a wrong subscription password does not remove the PIN', await prof() === 'Sam' && await t.ev(() => !!window.IPTV.profiles.list[0].pin));
+  await who(0); await t.pg.click('.pforgot'); await t.pg.waitForSelector('#prompt:not(.hidden)'); await name('p@ss/1');
+  check('the right subscription password removes the main PIN and lets Me in', await prof() === 'Me' && await t.ev(() => !window.IPTV.profiles.list[0].pin));
+
+  /* "can change settings" */
+  await toProfiles(); await openRow(t, 'Sam'); await openRow(t, 'Can change settings');
+  check('main switches "can change settings" on', (await rows()).some((x) => /^Can change settings.*=On$/.test(x)));
+  await who(1);
+  await t.tab('settings'); await t.keys('ArrowDown');
+  r = await rows();
+  check('Sam now has the settings, but not the other profiles', r.some((x) => /^Accounts and playlists/.test(x)) && r.some((x) => /^My profile/.test(x)) && !r.some((x) => /^Profiles \(roles/.test(x)) && await t.ev(() => window.IPTV.canMarkKids()));
+  await t.close();
+
+  /* a restart must not be a way around the parent PIN */
+  t = await launch(dir, { IPTV_REMOTE_PORT: String(PORT) });
+  await t.pg.waitForSelector('#profiles:not(.hidden)');
+  await t.pg.click('.pcard >> nth=0'); await sleep(250);
+  check('after a restart a non-kid profile still needs the parent PIN', await padOpen() && /Parent PIN/.test(await padTitle()));
+  await t.keys('Escape'); await sleep(150);
+  await t.pg.click('.pcard >> nth=2'); await sleep(300);
+  check('and the kid profile opens freely', !(await padOpen()) && await prof() === 'Lily' && await t.ev(() => window.IPTV.ui.screen === 'main'));
+  await t.close();
 };
 
 /* Switching between saved accounts from the phone. */

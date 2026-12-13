@@ -73,7 +73,7 @@
   };
   function toggleHidden(id, cat) {
     var h = A.user.hidden[id];
-    if (!cat || cat.id === '*') return;
+    if (!cat || cat.id === '*' || !A.canManage()) return;
     if (h[cat.id]) { delete h[cat.id]; A.toast('Category is visible again'); }
     else { h[cat.id] = 1; A.toast(A.settings.showHidden ? 'Category hidden' : 'Category hidden. Un-hide it from Settings.'); }
     A.saveUser('hidden');
@@ -129,6 +129,7 @@
   /* ---------- settings ---------- */
   function doSetting(row) {
     var S = A.settings, i, id, sub;
+    if (!A.canManage() && row.set !== 'profiles' && row.set !== 'switchProf') return;
     if (row.set === 'autoLast') S.autoLast = !S.autoLast;
     else if (row.set === 'autoResume') S.autoResume = !S.autoResume;
     else if (row.set === 'motion') S.motion = !S.motion;
@@ -153,9 +154,7 @@
       ui.sub = sub; ui.zone = 'items'; V.render();
       return;
     } else if (row.set === 'profiles') {
-      sub = { kind: 'profiles', title: 'Profiles', items: [], itemSel: Math.max(0, A.profiles.list.indexOf(A.profile)), itemTop: 0 };
-      A.profileRows(sub);
-      ui.sub = sub; ui.zone = 'items'; V.render();
+      A.openProfiles();
       return;
     } else if (row.set === 'switchProf') { A.showProfiles(); return; }
     else if (A.dlSetting && A.dlSetting(row)) { /* handled by downloads.js */ }
@@ -425,6 +424,8 @@
   document.addEventListener('keydown', function (e) {
     var k = e.keyCode, used = false, tg = e.target, inInput = tg && tg.tagName === 'INPUT', sc;
     if (A.locked) { e.preventDefault(); lockFlash(true); return; }
+    /* the PIN pad takes every key (not while its "forgot" text box is open) */
+    if (A.pinOpen() && !A.promptOpen()) { A.pinKey(inInput ? k : P.mapKey(k, e)); e.preventDefault(); return; }
     if (A.promptOpen()) {
       if (k === 13) { A.promptDone(true); e.preventDefault(); }
       else if (k === 27) { A.promptDone(false); e.preventDefault(); }

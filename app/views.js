@@ -64,7 +64,15 @@
   }
 
   function settingsRows() {
-    var S = A.settings, rows = [
+    var S = A.settings, rows;
+    /* a profile that may not change settings: its own profile and the way out, nothing else */
+    if (!A.canManage()) {
+      rows = [{ set: 'profiles', n: 'My profile (name, PIN)', v: A.profile.name }];
+      if (A.profiles.list.length > 1) rows.push({ set: 'switchProf', n: 'Switch profile', v: '' });
+      rows.push({ set: 'info', n: 'Other settings are managed by ' + A.mainProfile().name + '.', v: '' });
+      return rows;
+    }
+    rows = [
       { set: 'autoLast', n: 'Open the last channel when the app starts', v: S.autoLast ? 'On' : 'Off' },
       { set: 'autoResume', n: 'Continue the movie or episode that was playing when the app closed', v: S.autoResume ? 'On' : 'Off' },
       { set: 'grid', n: 'Movies and series view', v: S.grid ? 'Posters' : 'List' },
@@ -78,7 +86,7 @@
     if (A.dlSettings) A.dlSettings(rows);
     if (A.remoteSettings) A.remoteSettings(rows);
     rows.push({ set: 'accounts', n: 'Accounts and playlists', v: A.accounts.length + ' saved' });
-    rows.push({ set: 'profiles', n: 'Profiles (add a kid profile, screen time)', v: A.profile.name });
+    rows.push({ set: 'profiles', n: A.isMain() ? 'Profiles (roles, PINs, kid profile, screen time)' : 'My profile (name, PIN)', v: A.profile.name });
     if (A.profiles.list.length > 1) rows.push({ set: 'switchProf', n: 'Switch profile', v: '' });
     rows.push({ set: 'info', n: A.accountInfo, v: '' });
     return rows;

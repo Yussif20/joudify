@@ -56,8 +56,33 @@ profile name at the top right (or the **P** key) switches.
   "Switch profile" is offered. "Add 30 minutes for today" is in the same place.
 - **Start the app in this profile**: same place. The app then opens straight on her screen.
 
-There is no PIN: she can switch to your profile if she knows how. The limit and the allow
-list are a guide, not a lock.
+### Roles and PINs
+
+The first profile is the **main profile**. Only it opens Settings > Profiles in full: it adds
+profiles and gives each one a role.
+
+- **Kid**: sees only what you add to it, no Settings.
+- **Normal**: browses everything. *Can change settings* (Off for a new profile) decides whether
+  it also gets Settings: accounts, options, phone remote, hiding categories, choosing what kids
+  see. With it Off, Settings shows only "My profile" and "Switch profile".
+
+Both locks are optional and Off until you switch them on. A PIN is 4 digits; type it with the
+number keys, or with the arrows and OK (mouse works too).
+
+- **PIN for this profile** (Settings > Profiles > your profile, or Settings > My profile): asked
+  whenever someone switches to that profile, and at start if the app opens in it.
+- **Parent PIN** (Settings > Profiles, main profile only): asked when leaving a kid profile for
+  a profile that has no PIN of its own, also from the "Time is up" screen and after a restart.
+  Kid to kid needs nothing.
+- Five wrong tries: 30 seconds pause.
+- **Forgotten PIN**: the main profile removes another profile's PIN (Settings > Profiles > that
+  profile > Remove this profile's PIN) and can set the parent PIN again. For the main profile's
+  own PIN or the parent PIN, choose "Forgot the PIN?" on the pad and type the subscription
+  password of a saved account. A playlist-only setup has no such password: reinstall instead.
+- While the PIN pad is open the phone remote can only move and press OK on it.
+
+This is a family lock, not strong security: the PIN is stored hashed in the app's own data,
+and someone with access to the Windows account or to the TV's developer mode can remove it.
 
 ## Downloads (offline)
 

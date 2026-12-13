@@ -39,6 +39,7 @@
     return null;
   }
   function ready() {
+    if (A.pinOpen()) return 'Enter the PIN on the ' + DEV + ' first';
     if (ui.screen === 'login') return 'Sign in on the ' + DEV + ' first';
     if (ui.screen === 'profiles') return 'Choose a profile on the ' + DEV + ' first';
     if (ui.screen === 'timeup') return 'Screen time is over for today';
@@ -126,6 +127,7 @@
   M.fav = function (p, cb) {
     var hit = pickItem(p);
     if (A.isKid()) return cb({ error: 'Not in a kid profile' });
+    if (A.pinOpen()) return cb({ error: ready() });
     if (!hit) return cb({ error: 'Not found. Refresh the list.' });
     A.toggleFav(hit.arr[hit.idx]);
     if (ui.screen === 'main') V.render();
@@ -138,14 +140,14 @@
   function accLabel(i) { return 'Account ' + (i + 1) + (A.accounts[i].kind === 'm3u' ? ' (playlist)' : ' (Xtream)'); }
   M.accounts = function (p, cb) {
     var out = [], i;
-    if (A.isKid()) return cb({ error: 'Not in a kid profile' });
+    if (!A.canManage()) return cb({ error: 'This profile cannot change accounts' });
     for (i = 0; i < A.accounts.length; i++) out.push({ n: accLabel(i), on: A.accounts[i] === A.account ? 1 : 0 });
     cb({ accounts: out });
   };
   M.account = function (p, cb) {
     var why = ready(), i = p.idx | 0;
     if (why) return cb({ error: why });
-    if (A.isKid()) return cb({ error: 'Not in a kid profile' });
+    if (!A.canManage()) return cb({ error: 'This profile cannot change accounts' });
     if ((p.total | 0) !== A.accounts.length || !A.accounts[i]) return cb({ error: 'The accounts changed. Open the list again.' });
     if (A.accounts[i] === A.account && !A.offline) return cb({ ok: 1, same: 1 });
     if (A.pickOpen()) A.pickKey(A.K.BACK);
@@ -212,7 +214,8 @@
       };
       if (A.imgUrl(it.i)) s.now.i = it.i;
     }
-    if (!A.isKid() && A.accounts.length > 1) { s.accs = A.accounts.length; s.acc = A.accounts.indexOf(A.account); }
+    if (A.pinOpen()) s.pin = 1;
+    if (A.canManage() && A.accounts.length > 1) { s.accs = A.accounts.length; s.acc = A.accounts.indexOf(A.account); }
     if (P.hasVolume) { s.vol = Math.round((A.settings.vol || 0) * 100); s.muted = A.settings.muted ? 1 : 0; }
     return s;
   }

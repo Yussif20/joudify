@@ -163,7 +163,8 @@
   }
   function drawRemote() {
     var s = state || {}, hint = '', inp = s.input, box = $('typeIn');
-    if (s.screen === 'login') hint = 'Sign in on the ' + DEV;
+    if (s.pin) hint = 'PIN: move with the arrows, OK on each digit';
+    else if (s.screen === 'login') hint = 'Sign in on the ' + DEV;
     else if (s.screen === 'profiles') hint = 'Who is watching? Choose with the arrows and OK';
     else if (s.screen === 'timeup') hint = 'Screen time is over for today';
     else if (s.screen === 'player') hint = 'Now playing';

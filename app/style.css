@@ -318,6 +318,28 @@ body.noleft #left { display: none; }
   background: rgba(26,19,48,.98); border: 1px solid #453a6e; border-radius: 2.4vh; padding: 1vh; box-shadow: 0 3vh 9vh rgba(0,0,0,.6);
 }
 #pick .row { height: 7vh; cursor: pointer; }
+/* PIN pad */
+#pinpad { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 45; background: rgba(8,5,16,.82); }
+#pinBox {
+  position: absolute; left: 36vw; top: 12vh; width: 28vw; box-sizing: border-box; text-align: center;
+  background: rgba(26,19,48,.98); border: 1px solid #453a6e; border-radius: 2.4vh; padding: 3vh 2vw; box-shadow: 0 3vh 9vh rgba(0,0,0,.6);
+}
+#pinTitle { font-size: 3vh; font-weight: 500; }
+#pinDots { margin: 2.4vh 0 1vh; height: 2.6vh; }
+.pdot { display: inline-block; width: 2.2vh; height: 2.2vh; margin: 0 1vh; border-radius: 50%; border: .3vh solid #7d7299; box-sizing: border-box; }
+.pdot.on { background: #ec4899; border-color: #ec4899; }
+#pinMsg { height: 3.4vh; line-height: 3.4vh; font-size: 2.1vh; color: #ff6b81; }
+#pinKeys { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.pkey {
+  width: 31%; height: 8vh; line-height: 8vh; margin-top: 1.2vh; border-radius: 1.6vh; background: #221a3a; font-size: 3.4vh; cursor: pointer;
+  transition: background-color .15s, box-shadow .15s;
+}
+.pkey.pword { font-size: 2.1vh; color: #a79bc4; }
+.pkey.pforgot { width: 100%; height: 6vh; line-height: 6vh; font-size: 2.1vh; color: #b79cff; background: none; }
+.pkey.foc { background: linear-gradient(135deg, #6f42f5, #d6307f 65%, #f2783a 125%); color: #fff; box-shadow: 0 0 2.4vh rgba(236,72,153,.45); }
+.plat-pc .pkey:hover { background: #2a2046; }
+.plat-pc .pkey.foc:hover { background: linear-gradient(135deg, #6f42f5, #d6307f 65%, #f2783a 125%); }
+body.nomotion .pkey { transition: none; }
 #prompt { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 40; background: rgba(8,5,16,.6); }
 #promptBox { padding: 2vh 1.5vw; }
 #promptTitle { color: #a79bc4; margin-bottom: 1.5vh; }
