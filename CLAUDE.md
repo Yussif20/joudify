@@ -100,6 +100,17 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
   Progress events must not redraw rows (a redraw between mouse-down and mouse-up loses the
   click): `downloads.js` patches the numbers in place unless a state changed.
   Shared files call download hooks only if they exist (`A.dlMark && ...`).
+  The Downloads tab is a poster grid (`A.dlCats`, `A.dlRows(cat)`, `A.dlCell`): a movie is a
+  record, a series is `{recs, key, title}` (`it.dl.recs`) and opens the sub view `dleps`, rows
+  sorted by the "S1 E2" in the title; `playRow` there hands the player all its done episodes,
+  which is what makes the next downloaded episode follow. Progress patches `.val` / `.dlst`
+  in place. Posters: dl-main saves `userData/dl-posters/<id>.img` (page passes `poster` to
+  `start`, or `P.dl.poster(id, url)` once for older records) and serves it as
+  `iptv-file://<id>/p.img` (`P.dlPoster`).
+  Seek preview (`P.seekPreview`, `#barPv` in player.js): a second muted video element on the
+  same `iptv-file:` source. For a stream only when `settings.pvStream` is on (off by default: it
+  is a second provider connection). Not on the TV: tried on the 43UP7500, a second video element
+  loads but never seeks, and the playing one then fails with a network error.
 - Phone remote (PC, `P.hasRemote`): off until Settings > Phone remote. `remote-main.js` listens on
   port 8730 (`IPTV_REMOTE_PORT` in tests), answers only private addresses and IP-literal Host
   headers, and wants the token on every call. A phone gets the token from the QR code (URL

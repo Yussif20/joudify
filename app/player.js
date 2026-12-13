@@ -580,13 +580,43 @@
     if (!seekable()) return;
     drag = 'seek'; seekTo(ratioIn($('barTrack'), e)); e.preventDefault();
   });
+  /* Picture of the moment under the pointer. A second, silent video element seeks in the same
+     file, so only for downloaded videos (P.seekPreview): for a stream it would be a second
+     connection to the provider, and most subscriptions allow one. */
+  var pv = $('barPv'), pvSrc = '', pvWant = 0, pvTimer = null, pvBad = '';
+  function pvSeek() {
+    pvTimer = null;
+    if (!pvSrc || pv.readyState < 1 || pv.seeking) return;
+    if (Math.abs(pv.currentTime - pvWant) > 0.5) { try { pv.currentTime = pvWant; } catch (e) {} }
+  }
+  function pvOff() {
+    clearTimeout(pvTimer); pvTimer = null;
+    if (pvSrc) { pvSrc = ''; pv.removeAttribute('src'); try { pv.load(); } catch (e) {} }
+    show(pv, false); A.setCls($('barTip'), 'pic', false);
+  }
+  function pvShow(t) {
+    var src = video.currentSrc || '';
+    /* a stream only when the user switched it on (Settings), and not again after it failed */
+    if (!P.seekPreview || src === pvBad || !(src.indexOf('iptv-file:') === 0 || (A.settings.pvStream && /^https?:/.test(src)))) { if (pvSrc) pvOff(); return; }
+    if (pvSrc !== src) { pvSrc = src; pv.src = src; }
+    pvWant = t;
+    show(pv, true); A.setCls($('barTip'), 'pic', true);
+    if (!pvTimer) pvTimer = setTimeout(pvSeek, 60);
+  }
+  pv.addEventListener('error', function () { if (pvSrc) { pvBad = pvSrc; pvOff(); } });
+  pv.addEventListener('loadedmetadata', pvSeek);
+  pv.addEventListener('seeked', pvSeek);
+  video.addEventListener('emptied', pvOff);
   $('bar').addEventListener('mousemove', function (e) {
-    var tip = $('barTip'), r;
+    var tip = $('barTip'), r, w, half;
     if (!seekable()) { show(tip, false); return; }
     r = ratioIn($('barTrack'), e);
-    tip.textContent = A.fmtTime(video.duration * r);
-    tip.style.left = (r * 100) + '%';
+    $('barTime').textContent = A.fmtTime(video.duration * r);
+    pvShow(video.duration * r);
     show(tip, true);
+    /* keep the whole box inside the bar */
+    w = $('barTrack').getBoundingClientRect().width; half = tip.offsetWidth / 2;
+    tip.style.left = (w > 2 * half ? Math.max(half / w, Math.min(1 - half / w, r)) * 100 : 50) + '%';
   });
   $('bar').addEventListener('mouseleave', function () { show($('barTip'), false); });
   $('bar').addEventListener('click', function (e) { e.stopPropagation(); });

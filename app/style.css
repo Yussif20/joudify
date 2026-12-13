@@ -164,6 +164,8 @@ body.noleft #left { display: none; }
   position: absolute; bottom: 2.8vh; -webkit-transform: translateX(-50%); transform: translateX(-50%); background: #221a3a; border: 1px solid #453a6e;
   padding: .3vh 1vh; border-radius: 3vh; font-size: 2vh; pointer-events: none;
 }
+#barTip.pic { border-radius: 1.4vh; padding: .6vh; text-align: center; background: #120d1f; box-shadow: 0 1vh 3vh rgba(0,0,0,.6); }
+#barPv { display: block; width: 28vh; height: 15.75vh; background: #000; border-radius: 1vh; margin-bottom: .4vh; object-fit: contain; }
 #ctl { display: flex; flex-wrap: wrap; align-items: center; margin-top: 1vh; font-size: 2.2vh; }   /* wraps in a narrow window, so no button is cut off */
 .cb {
   padding: .8vh 1.3vw; margin-right: .6vw; margin-bottom: .6vh; border-radius: 5vh; background: rgba(48,38,84,.82);
@@ -454,3 +456,4 @@ body.nomotion .pkey { transition: none; }
 .rtl .rqr { margin-right: 0; margin-left: 4vw; }
 .rtl #player, .rtl #pinKeys, .rtl #pinDots, .rtl #num { direction: ltr; }
 .rtl #pmenu, .rtl #pmsg, .rtl #osdHint { direction: rtl; }
+.rtl #toast { right: auto; left: 3vw; }

@@ -140,6 +140,10 @@
     if (row.set === 'autoLast') S.autoLast = !S.autoLast;
     else if (row.set === 'autoResume') S.autoResume = !S.autoResume;
     else if (row.set === 'motion') S.motion = !S.motion;
+    else if (row.set === 'pvStream') {
+      S.pvStream = !S.pvStream;
+      if (S.pvStream) A.toast(T('This opens a second connection to your provider. If movies stop when you point at the bar, turn it off.'));
+    }
     else if (row.set === 'cols') { S.cols = P.gridCols[(P.gridCols.indexOf(V.userCols() || 7) + 1) % P.gridCols.length]; }
     else if (row.set === 'text') S.text = ((S.text || 0) + 1) % 3;
     else if (row.set === 'showHidden') S.showHidden = !S.showHidden;

@@ -13,9 +13,10 @@
   if (saved !== 'ar' && saved !== 'en') saved = /[?&]test=1/.test(location.search) ? 'en' : (/^ar\b/i.test(navigator.language || '') ? 'ar' : 'en');
   A.lang = saved;
   A.rtl = saved === 'ar';
-  A.setLang = function (l) {
+  /* quiet: from the sign-in screen, where there is no Settings to come back to */
+  A.setLang = function (l, quiet) {
     try { window.localStorage.setItem('iptv.lang', l === 'ar' ? 'ar' : 'en'); } catch (e) {}
-    try { window.sessionStorage.setItem('iptv.langSwitch', '1'); } catch (e2) {}
+    try { if (!quiet) window.sessionStorage.setItem('iptv.langSwitch', '1'); } catch (e2) {}
     location.reload();
   };
   /* true once, right after a language change: start-up then skips auto-play and opens Settings */
@@ -189,7 +190,8 @@
     'This TV cannot play this video format.': 'هذا التلفزيون لا يستطيع تشغيل هذه الصيغة.',
     /* index.html */
     'Search...': 'ابحث...', 'Server': 'الخادم', 'Username': 'اسم المستخدم', 'Password': 'كلمة السر', 'Connect': 'اتصال', 'OK': 'موافق',
-    'Locked · click here to unlock': 'مقفل · انقر هنا لفتح القفل', 'Unlock': 'فتح القفل', 'Type:': 'النوع:', 'All downloads': 'كل التنزيلات', 'In progress': 'قيد التنزيل', ' episodes': ' حلقات', 'Failed': 'فشل', 'Delete all its downloaded episodes': 'حذف كل حلقاته المنزّلة',
+    'Locked · click here to unlock': 'مقفل · انقر هنا لفتح القفل', 'Unlock': 'فتح القفل', 'Type:': 'النوع:', 'Preview picture on the play bar for streamed movies': 'صورة معاينة على شريط التشغيل للأفلام من الخادم',
+    'This opens a second connection to your provider. If movies stop when you point at the bar, turn it off.': 'هذا يفتح اتصالاً ثانياً بمزوّد الخدمة. إذا توقفت الأفلام عند الإشارة إلى الشريط فأوقف هذا الخيار.', 'PC': 'الكمبيوتر', 'TV': 'التلفزيون', 'All downloads': 'كل التنزيلات', 'In progress': 'قيد التنزيل', ' episodes': ' حلقات', 'Failed': 'فشل', 'Delete all its downloaded episodes': 'حذف كل حلقاته المنزّلة',
     '</b> open the episodes  ·  <b>Del</b> delete  ·  <b>': '</b> فتح الحلقات  ·  <b>Del</b> حذف  ·  <b>', 'The profiles changed. Open the list again.': 'تغيّرت الملفات الشخصية. افتح القائمة من جديد.', 'Playlist URL': 'عنوان القائمة',
     'My playlist': 'قائمتي', 'Watch downloads (offline)': 'مشاهدة التنزيلات (بدون اتصال)', 'You can watch again tomorrow.': 'يمكنك المشاهدة من جديد غداً.',
     '\u2039 Back': '\u203a رجوع', 'back': 'رجوع', 'search': 'بحث', 'volume': 'مستوى الصوت', 'mute': 'كتم', 'Server replied 404': 'رد الخادم: 404'

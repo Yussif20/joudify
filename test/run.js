@@ -572,6 +572,16 @@ tests.downloads = async () => {
   mock.state.down = true;
   await t.pg.click('#items .row >> nth=0'); await t.pg.waitForSelector('#player:not(.hidden)');
   check('an episode plays from the file', await t.playing(0.3) && (await t.ev(() => document.getElementById('video').currentSrc)).startsWith('iptv-file://'));
+  // hovering the play bar shows the picture of that moment (downloaded videos only)
+  await t.pg.mouse.move(400, 300); await sleep(300);
+  const bb = await t.pg.locator('#barTrack').boundingBox();
+  await t.pg.mouse.move(bb.x + bb.width * 0.6, bb.y + bb.height / 2); await sleep(200);
+  check('hovering the play bar shows a preview picture', await t.pg.waitForFunction(() => { const p = document.getElementById('barPv'), v = document.getElementById('video'); return !p.classList.contains('hidden') && p.videoWidth > 0 && !p.seeking && Math.abs(p.currentTime - v.duration * 0.6) < 2 && p.getBoundingClientRect().width > 50; }, null, { timeout: 8000 }).then(() => true, () => false));
+  check('the main video keeps playing where it was', await t.ev(() => { const v = document.getElementById('video'); return !v.paused && v.currentTime < v.duration * 0.3; }));
+  await t.shot('seek-preview');
+  await t.pg.mouse.move(bb.x + 2, bb.y + bb.height / 2); await sleep(300);
+  check('at the edge the preview box stays inside the window', await t.ev(() => document.getElementById('barTip').getBoundingClientRect().left >= 0));
+  await t.pg.mouse.move(400, 200);
   const first = await t.ev(() => window.IPTV.player.item.n);
   await t.ev(() => { const v = document.getElementById('video'); v.currentTime = v.duration - 0.3; });
   check('when it ends the next downloaded episode starts', await t.pg.waitForFunction((n) => { const p = window.IPTV.player; return p.active && p.item.n !== n && document.getElementById('video').currentSrc.indexOf('iptv-file://') === 0 && document.getElementById('video').currentTime < 3; }, first, { timeout: 15000 }).then(() => true, () => false) && await t.ev(() => window.IPTV.player.idx === 1 && window.IPTV.player.list.length === 3));
@@ -1056,6 +1066,99 @@ tests.remote = async () => {
   await t2.close();
 };
 
+/* Arabic, every screen: nothing left in English, nothing outside the window, the reading
+   side is the right one. Screenshots rtl-*.png are for the eye. */
+tests.rtl = async () => {
+  mock.state.mode = 'hls'; mock.state.posters = true;
+  const PORT = 8796;
+  const t = await launch(null, { IPTV_REMOTE_PORT: String(PORT) });
+  await t.pg.waitForSelector('#login:not(.hidden)');
+  await t.pg.click('#fLang');
+  await t.pg.waitForFunction(() => window.IPTV && window.IPTV.ui && window.IPTV.lang === 'ar' && !document.getElementById('login').classList.contains('hidden'));
+  /* words that are data or names, not interface text */
+  const DATA = /^(Joudify|HLS|MPEG|VLC|PIN|OK|Esc|Enter|Space|Del|PgUp|PgDn|Ctrl|Backspace|Tab|Home|End|Movie|Channel|Other|Test|Show|Action|Drama|Comedy|Plot|movie|Pilot|Second|Third|Ann|Bob|News|Sports|Kids|Music|Docs|Cat|Now|Next|show|about|tests|user|Sam|Lulu|http|localhost|English|Language|Xtream|M3U|Wi|Fi|Windows|YouTube|Android|iPhone|APK|Safari|QR|Me|Kid|GB|MB|min|the|and|Group|Playlist|Videos|Users|AppData|Local|Temp|iptv|Channels|Season|Episode|webm|mp4|Program|Programme|programme|Mock|mock|null|undefined|Category|Series|Live|of|Cy|My|IPTV|Shift|beIN|at|Late)$/;
+  const audit = async (name, root) => {
+    const r = await t.ev((root) => {
+      const W = window.innerWidth, H = window.innerHeight, out = { latin: [], outside: [] };
+      const vis = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity === 0) return false; } return true; };
+      const w = document.createTreeWalker(document.querySelector(root) || document.body, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const p = n.parentElement; if (!p || p.tagName === 'SCRIPT' || !vis(p)) continue;
+        const b = p.getBoundingClientRect(); if (!b.width || !b.height) continue;
+        if (/[A-Za-z]:\\/.test(n.nodeValue)) continue;   // a folder path
+        (n.nodeValue.match(/[A-Za-z]{2,}/g) || []).forEach((x) => out.latin.push(x));
+        if (b.right < -1 || b.left > W + 1 || b.bottom > H + 2 || b.top < -2) out.outside.push((p.id || p.className || p.tagName) + ':' + n.nodeValue.trim().slice(0, 20));
+      }
+      return out;
+    }, root || 'body');
+    const left = [...new Set(r.latin.filter((x) => !DATA.test(x) && !/^\d/.test(x)))];
+    await t.shot('rtl-' + name);
+    check(name + ': no English left (' + left.join(' ') + ')', left.length === 0);
+    check(name + ': nothing outside the window (' + r.outside.join(' | ') + ')', r.outside.length === 0);
+  };
+  const rightOf = (a, b) => t.ev(([a, b]) => { const x = document.querySelector(a), y = document.querySelector(b); return !!x && !!y && x.getBoundingClientRect().left > y.getBoundingClientRect().left; }, [a, b]);
+  const textRight = (sel) => t.ev((sel) => { const e = document.querySelector(sel); if (!e) return false; const c = getComputedStyle(e); return c.direction === 'rtl' && (c.textAlign === 'right' || c.textAlign === 'start' || c.textAlign === 'center'); }, sel);
+
+  await audit('login');
+  await t.pg.click('#fType'); await sleep(200); await audit('login-m3u'); await t.pg.click('#fType'); await sleep(200);
+  check('login: typed addresses stay left-to-right', await t.ev(() => getComputedStyle(document.getElementById('fServer')).direction === 'ltr'));
+  await login(t);
+  check('a language change on the sign-in screen does not send you to Settings', await t.ev(() => window.IPTV.TABS[window.IPTV.ui.tab].id === 'live'));
+  await t.pg.waitForSelector('#items .row'); await t.keys('ArrowDown', 'ArrowLeft', 'ArrowDown'); await sleep(900);
+  await audit('live');
+  check('live: categories on the right, list on the left', await rightOf('#left', '#right'));
+  check('live: logo on the right of the channel name', await rightOf('#items .row .noimg, #items .row img', '#items .row .nm'));
+  check('live: brand on the right, tabs to its left', await rightOf('#brand', '#tabs .tab'));
+  await t.tab('vod'); await t.pg.waitForSelector('#items .cell'); await t.keys('ArrowDown', 'ArrowLeft', 'ArrowLeft'); await sleep(1000);
+  await audit('movies');
+  check('movies: rating badge on the right corner, star on the left', await rightOf('#items .cell .rate', '#items .cell .favb'));
+  await t.keys('Enter'); await t.pg.waitForSelector('.detail'); await sleep(600);
+  await audit('movie-page');
+  check('movie page: poster on the right', await rightOf('.dposter', '.dbody'));
+  await t.keys('Enter'); await t.playing(0.3); await t.pg.mouse.move(400, 300); await sleep(500);
+  await audit('player');
+  check('player: the bar fills from the left', await t.ev(() => { const f = document.getElementById('barFill').getBoundingClientRect(), tr = document.getElementById('barTrack').getBoundingClientRect(); return Math.abs(f.left - tr.left) < 2; }));
+  await t.keys('i'); await sleep(300); await audit('player-info'); await t.keys('i');
+  await t.keys('a'); await sleep(300); await audit('player-menu'); await t.keys('Escape'); await sleep(200);
+  if (await t.pg.isVisible('#player')) { await t.keys('Escape'); }
+  await t.pg.waitForSelector('.detail'); await t.keys('Escape');
+  await t.tab('series'); await t.pg.waitForSelector('#items .cell'); await t.keys('ArrowDown', 'ArrowLeft', 'Enter'); await t.pg.waitForSelector('#items .row.ep'); await sleep(400);
+  await audit('episodes');
+  check('episodes: thumbnail on the right of the name, length on the far left', await rightOf('#items .row.ep img', '#items .row.ep .nm') && await rightOf('#items .row.ep .nm', '#items .row.ep .edur'));
+  await t.keys('Escape');
+  await t.tab('fav'); await sleep(300); await audit('favorites');
+  await t.tab('search'); await t.pg.fill('#q', 'Movie 1'); await sleep(700); await audit('search');
+  check('search: the box is right-to-left', await t.ev(() => getComputedStyle(document.getElementById('q')).direction === 'rtl'));
+  await t.tab('dl'); await sleep(300); await audit('downloads');
+  await t.tab('settings'); await t.keys('ArrowDown'); await sleep(200); await audit('settings');
+  check('settings: name on the right, value on the left', await rightOf('#items .row .nm', '#items .row .val'));
+  await t.keys('End'); await sleep(200); await audit('settings-end');
+  await t.keys('F1'); await sleep(300); await audit('help', '#help'); await t.keys('Escape');
+  const rows = () => t.ev(() => window.IPTV.V.viewItems().map((r) => r.set));
+  const go = async (set) => { const r = await rows(), i = r.indexOf(set), sel = await t.ev(() => window.IPTV.V.viewState().itemSel); for (let k = 0; k < Math.abs(i - sel); k++) await t.keys(i > sel ? 'ArrowDown' : 'ArrowUp'); await t.keys('Enter'); await sleep(300); };
+  await go('remote'); await t.pg.waitForSelector('#remoteBox .rcode'); await audit('phone-box', '#remoteBox'); await t.keys('Escape'); await sleep(200);
+  await go('accounts'); await audit('accounts'); await t.keys('Escape'); await sleep(200);
+  await go('profiles'); await audit('profiles-list');
+  await t.keys('Enter'); await sleep(300); await audit('profile-edit');
+  const prow = await t.ev(() => window.IPTV.V.viewItems().map((r) => r.set));
+  if (prow.indexOf('pName') >= 0) { for (let k = 0; k < prow.indexOf('pName'); k++) await t.keys('ArrowDown'); await t.keys('Enter'); await sleep(300); await audit('prompt', '#prompt'); await t.keys('Escape'); await sleep(200); }
+  await t.keys('Escape'); await sleep(200); await t.keys('Escape'); await sleep(200);
+  await go('lang'); await audit('pick', '#pick'); await t.keys('Escape'); await sleep(200);
+  await t.ev(() => window.IPTV.askPin(window.IPTV.t('Parent PIN'), { forgot: function () {} }, () => {})); await sleep(200); await audit('pin', '#pinpad'); await t.keys('Escape'); await sleep(200);
+  await t.ev(() => { const A = window.IPTV; A.profiles.list.push({ id: 'pk', name: 'Lulu', kid: true, limit: 30 }); A.saveProfiles(); A.showProfiles(); }); await sleep(300);
+  await audit('who', '#profiles');
+  check('who: first profile on the right', await rightOf('.pcard:nth-child(1)', '.pcard:nth-child(2)'));
+  await t.keys('ArrowLeft', 'Enter'); await sleep(600);
+  check('who: Left moves to the profile on the left', await t.ev(() => window.IPTV.profile.name === 'Lulu'));
+  await audit('kid');
+  await t.ev(() => window.IPTV.toast(window.IPTV.t('Download started: ') + 'Movie 1')); await sleep(200);
+  check('toast sits on the left in Arabic', await t.ev(() => { const b = document.getElementById('toast').getBoundingClientRect(); return b.left < window.innerWidth / 2 && b.right < window.innerWidth * 0.75; }));
+  await t.shot('rtl-toast');
+  check('no page errors', t.errors.length === 0);
+  mock.state.posters = false;
+  await t.close();
+};
+
 /* Arabic: the language switch, right-to-left layout and mirrored arrow keys. */
 tests.lang = async () => {
   mock.state.mode = 'hls';
@@ -1100,6 +1203,11 @@ tests.lang = async () => {
   await t.keys('Enter'); check('movie plays', await t.playing(0.3));
   await sleep(300); await t.pg.mouse.move(300, 300); await sleep(400);
   await t.shot('ar-player');
+  { const bb = await t.pg.locator('#barTrack').boundingBox(); await t.pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await sleep(400);
+    check('a stream gets the time only, no preview picture (it would need a second connection)', await t.ev(() => !document.getElementById('barTip').classList.contains('hidden') && document.getElementById('barPv').classList.contains('hidden') && !document.getElementById('barPv').getAttribute('src'))); await t.pg.mouse.move(300, 300);
+    await t.ev(() => { window.IPTV.settings.pvStream = true; }); await t.pg.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await sleep(100); await t.pg.mouse.move(bb.x + bb.width / 2 + 3, bb.y + bb.height / 2);
+    check('with the setting on, a streamed movie gets the picture too', await t.pg.waitForFunction(() => { const p = document.getElementById('barPv'); return !p.classList.contains('hidden') && p.videoWidth > 0; }, null, { timeout: 8000 }).then(() => true, () => false) && await t.ev(() => !document.getElementById('video').paused));
+    await t.ev(() => { window.IPTV.settings.pvStream = false; }); await t.pg.mouse.move(300, 300); }
   const p0 = await t.ev(() => document.getElementById('video').currentTime);
   await t.keys('ArrowRight'); await sleep(600);
   check('in the player Right still seeks forward', await t.ev((p) => document.getElementById('video').currentTime > p, p0));

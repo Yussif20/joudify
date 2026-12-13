@@ -11,7 +11,7 @@
   var boxOpen = false, listGen = {}, lists = {}, listOrder = [], lastSent = '', stateTimer = null;
   var KEYS = { up: 38, down: 40, left: 37, right: 39, ok: 13, back: 27, pgup: 33, pgdn: 34, home: 36, end: 35 };
   var LIBS = { live: 1, vod: 1, series: 1 };
-  var DEV = P.deviceName || 'PC', k;
+  var DEVN = P.deviceName || 'PC', DEV = T(DEVN), k;   /* DEVN goes to the phone, DEV is shown here */
   if (P.remoteKeys) for (k in P.remoteKeys) if (P.remoteKeys.hasOwnProperty(k)) KEYS[k] = P.remoteKeys[k];
 
   /* ---------- what the phone may see of an item ---------- */
@@ -75,7 +75,7 @@
 
   var M = {};
   M.hello = function (p, cb) {
-    cb({ ok: 1, types: types(), kid: A.isKid(), profile: A.profile ? A.profile.name : '', hasVolume: !!P.hasVolume, device: DEV, lang: A.lang });
+    cb({ ok: 1, types: types(), kid: A.isKid(), profile: A.profile ? A.profile.name : '', hasVolume: !!P.hasVolume, device: DEVN, lang: A.lang });
   };
   M.cats = function (p, cb) {
     var type = String(p.type || '');

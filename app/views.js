@@ -86,6 +86,7 @@
       { set: 'motion', n: T('Animations'), v: S.motion ? T('On') : T('Off') },
       { set: 'showHidden', n: T('Show hidden categories (to un-hide them)'), v: S.showHidden ? T('On') : T('Off') }
     ];
+    if (A.plat.seekPreview) rows.push({ set: 'pvStream', n: T('Preview picture on the play bar for streamed movies'), v: S.pvStream ? T('On') : T('Off') });
     if (A.plat.gridCols) rows.splice(3, 0, { set: 'cols', n: T('Posters per row'), v: String(userCols() || 7) });
     if (A.plat.textSizes) rows.splice(3, 0, { set: 'text', n: T('Text size'), v: [T('Normal'), T('Large'), T('Extra large')][S.text || 0] });
     if (A.isXtream()) rows.push({ set: 'fmt', n: T('Live stream format'), v: S.fmt === 'ts' ? 'MPEG-TS' : 'HLS' });

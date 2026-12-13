@@ -97,8 +97,17 @@ and someone with access to the Windows account or to the TV's developer mode can
 
 - Movie page: **Download** button. Episode rows: the arrow icon or **D**. Series page:
   **Download this season / all episodes**. **D** also works on a movie poster.
-- The **Downloads** tab shows progress and free disk space. Enter (or click) plays a finished
-  download, pauses or resumes an unfinished one; **Del** deletes it.
+- The **Downloads** tab shows posters: one per movie and one per series, with *All / Movies /
+  Series / In progress* on the left and the free disk space on top. Enter (or click) plays a
+  finished movie, pauses or resumes an unfinished one, and opens a series to its downloaded
+  episodes in order. An episode started there goes on to the **next downloaded episode** by
+  itself. **Del** deletes a download (on a series poster: all its episodes).
+- Posters are saved with the downloads, so the tab looks the same without a connection.
+- Watching a downloaded video, pointing at the play bar shows a **picture of that moment**
+  above it. Streamed movies show the time only, unless you switch on Settings > *Preview
+  picture on the play bar for streamed movies*: it needs a second connection to the provider,
+  which many subscriptions refuse (the movie may stop). PC only: the LG TV cannot seek in a
+  second video and loses the playing one (tried on a 43UP7500).
 - A downloaded movie or episode plays from the disk automatically wherever you open it.
 - Files go to `Videos\Joudify` (or `Videos\My IPTV` if that folder exists from before the rename) (change it in Settings > Download folder). One file downloads at
   a time; an interrupted download continues where it stopped, also after closing the app.

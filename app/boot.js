@@ -133,7 +133,7 @@
     if (name === 'type') { L.type = L.type === 'xtream' ? 'm3u' : 'xtream'; renderLogin(); }
     else if (name === 'go') submitLogin();
     else if (name === 'offline') goOffline(L.keep);
-    else if (name === 'lang') A.setLang(A.rtl ? 'en' : 'ar');
+    else if (name === 'lang') A.setLang(A.rtl ? 'en' : 'ar', true);
     else if (name === 'cancel') { L.adding = false; show($('login'), false); show($('main'), true); ui.screen = 'main'; V.render(); }
     else if (name === 'file') $('fFile').click();
     else { renderLogin(); f[L.sel].querySelector('input').focus(); }

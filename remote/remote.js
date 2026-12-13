@@ -18,7 +18,7 @@
     'PIN: move with the arrows, OK on each digit': 'الرمز: تحرك بالأسهم واضغط OK على كل رقم', 'Sign in on the': 'سجّل الدخول على',
     'Who is watching? Choose with the arrows and OK': 'من يشاهد؟ اختر بالأسهم ثم OK', 'Screen time is over for today': 'انتهى وقت المشاهدة لليوم',
     'Now playing': 'يعمل الآن', 'Unmute': 'تشغيل الصوت', 'Mute (': 'كتم (', 'Mute': 'كتم', 'Switch account (now: Account': 'تبديل الحساب (الحالي: الحساب',
-    'Type on the': 'اكتب على', 'Type on the PC': 'اكتب على PC', 'Loading...': 'جارٍ التحميل...', 'Nothing found': 'لا توجد نتائج', 'Nothing here yet': 'لا يوجد شيء هنا بعد',
+    'Type on the': 'اكتب على', 'Type on the PC': 'اكتب على الكمبيوتر', 'Loading...': 'جارٍ التحميل...', 'Nothing found': 'لا توجد نتائج', 'Nothing here yet': 'لا يوجد شيء هنا بعد',
     'Live TV': 'البث المباشر', 'Movie': 'فيلم', 'Episode': 'حلقة', 'Watched to': 'شوهد حتى', 'Favorite': 'مفضلة', 'Playing on the': 'يعمل الآن على',
     'Cancel': 'إلغاء', 'Close': 'إغلاق', 'Resume from': 'متابعة من', 'Play from the start': 'تشغيل من البداية', 'Play on the': 'تشغيل على',
     'Remove from favorites': 'إزالة من المفضلة', 'Add to favorites': 'إضافة إلى المفضلة', 'Season': 'الموسم', 'No episodes': 'لا توجد حلقات',
@@ -27,7 +27,7 @@
     'Put Joudify Remote on the home screen': 'ضع Joudify Remote على الشاشة الرئيسية',
     '1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nIt then opens from its own icon, like an app.': '1. افتح هذه الصفحة في Safari.\n2. اضغط زر المشاركة.\n3. اضغط «إضافة إلى الشاشة الرئيسية».\n\nبعدها يفتح من أيقونته مثل أي تطبيق.',
     '1. Tap the \u22EE menu of the browser (top right).\n2. Tap "Add to Home screen" (or "Install app").\n3. Tap Add.\n\nIt then opens from its own icon, like an app, and connects by itself.': '1. اضغط قائمة \u22EE في المتصفح (أعلى اليمين).\n2. اضغط «إضافة إلى الشاشة الرئيسية» (أو «تثبيت التطبيق»).\n3. اضغط «إضافة».\n\nبعدها يفتح من أيقونته مثل أي تطبيق ويتصل بنفسه.',
-    'Switch account': 'تبديل الحساب', 'Switch profile': 'تبديل الملف الشخصي', 'Switch profile (now:': 'تبديل الملف الشخصي (الحالي:', 'Choose a profile': 'اختر ملفاً شخصياً',
+    'PC': 'الكمبيوتر', 'TV': 'التلفزيون', 'Switch account': 'تبديل الحساب', 'Switch profile': 'تبديل الملف الشخصي', 'Switch profile (now:': 'تبديل الملف الشخصي (الحالي:', 'Choose a profile': 'اختر ملفاً شخصياً',
     'Kid': 'طفل', 'Type the PIN with the arrows and OK': 'اكتب الرمز بالأسهم ثم OK', 'Switching to': 'جارٍ التبديل إلى', 'Numbered as in Settings > Accounts and playlists on the': 'الترقيم كما في الإعدادات > الحسابات والقوائم على',
     /* index.html */
     'Type the 6-digit code shown on the': 'اكتب الرمز المكوّن من 6 أرقام الظاهر على', '(Settings > Connect a phone).': '(الإعدادات > ربط هاتف).',
@@ -79,7 +79,7 @@
   var APP = window.JoudifyApp || null;   /* set when this page runs inside the Android app (android/) */
   var wasLost = false, lostFor = 0;
   var lastGen = null;
-  var DEV = 'PC';   /* what this page controls: 'PC', or 'TV' when the TV's service says so */
+  var DEV = T('PC');   /* what this page controls: 'PC', or 'TV' when the TV's service says so */
   var seeking = false, toastTimer = null, qTimer = null, typeTimer = null, navSig = '';
 
   function el(tag, cls, text) {
@@ -97,7 +97,7 @@
   }
   function setDev(name) {
     var n = document.querySelectorAll('.dev'), i;
-    DEV = name === 'TV' ? 'TV' : 'PC';
+    DEV = T(name === 'TV' ? 'TV' : 'PC');
     for (i = 0; i < n.length; i++) n[i].textContent = DEV;
   }
   function buzz() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {} }

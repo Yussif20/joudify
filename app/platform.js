@@ -105,6 +105,7 @@
     hasDownloads: !!(B && B.dl),   /* offline copies of movies and episodes */
     dl: B && B.dl,
     dlUrl: function (id, ext) { return 'iptv-file://' + id + '/v.' + (ext || 'mp4'); },
+    seekPreview: true,
     dlPoster: function (id) { return 'iptv-file://' + id + '/p.img'; },
     showPassword: false,
     canPickFile: !!window.FileReader,
@@ -125,13 +126,13 @@
     help: [
       [T('Everywhere'), [[T('Arrows / Enter'), T('move / open')], [T('Esc or Backspace'), T(' back')], ['Ctrl+1 ... Ctrl+7', T('jump to a section')], [T('/ or Ctrl+F'), T(' search')],
         ['PgUp / PgDn, Home / End', T('page, first / last')], ['F11', T('full screen')], ['P', T('switch profile')], [T('F1 or ?'), T('this list')]]],
-      [T('Lists'), [['F', T(' favorite')], [T('H (on a category)'), T('hide / un-hide')], ['K', T('add to / remove from the kid profile')], ['D', T('download a movie or episode')], [T('T (movie or series page)'), 'trailer'],
+      [T('Lists'), [['F', T(' favorite')], [T('H (on a category)'), T('hide / un-hide')], ['K', T('add to / remove from the kid profile')], ['D', T('download a movie or episode')], [T('T (movie or series page)'), T('trailer')],
         [T('Del (Downloads)'), T('delete a download')], [T('0-9 (Live TV)'), T('channel number')]]],
       [T('Watching a movie or episode'), [[T('Space or Enter'), T('pause / continue')], [T('Left / Right'), T('30 seconds back / forward')], [T('Shift + Left / Right'), T('10 seconds')],
         [T('Ctrl + Left / Right'), T('5 minutes')], ['0-9', T('jump to 0% ... 90%')], ['Home', T('start again from the beginning')], ['PgUp / PgDn', T('next / previous episode')]]],
       [T('Watching live TV'), [[T('Up / Down'), T('next / previous channel')], ['0-9', T('channel number')], ['Space', T('pause / back to live')]]],
       [T('Watching, always'), [[T('Up / Down (movies), + / -'), T(' volume')], ['M', T(' mute')], ['A / S', T('audio track / subtitles')], ['R', T('picture: fit, fill, stretch')], ['I', T('stream info (buffer, speed, stalls)')],
-        ['F', 'favorite'], ['V', T('open in VLC')], ['Esc', T('back to the list')]]]
+        ['F', T(' favorite')], ['V', T('open in VLC')], ['Esc', T('back to the list')]]]
     ],
     cantPlay: T('Cannot play this video here. Press V to open it in VLC.'),
 
