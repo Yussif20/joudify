@@ -976,6 +976,63 @@ tests.remote = async () => {
   await t2.close();
 };
 
+/* Switching between saved accounts from the phone. */
+tests.remoteacc = async () => {
+  const PORT = 8792, base = 'http://127.0.0.1:' + PORT;
+  const t = await launch(null, { IPTV_REMOTE_PORT: String(PORT) }); await login(t);
+  await t.tab('settings'); await openRow(t, 'Accounts and playlists'); await t.pg.click('text=Add another account');
+  await t.pg.waitForSelector('#login:not(.hidden)');
+  await t.pg.fill('#fServer', SERVER); await t.pg.fill('#fUser', 'user2'); await t.pg.fill('#fPass', 'pass2'); await t.pg.click('[data-f=go]');
+  await t.pg.waitForFunction(() => document.getElementById('items').textContent.indexOf('Other 1') >= 0);
+  await t.tab('settings'); await openRow(t, 'Phone remote');
+  await t.pg.waitForSelector('#remoteBox .rcode');
+  const code = (await t.text('#remoteBox .rcode')).replace(/[^0-9]/g, '');
+  await t.keys('Escape');
+  const tok = (await (await fetch(base + '/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })).json()).token;
+  const rpc = async (m, p) => (await fetch(base + '/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': tok }, body: JSON.stringify({ m, p }) })).json();
+  const state = async () => { const ev = await fetch(base + '/api/events?t=' + tok); const rd = ev.body.getReader(); let buf = ''; for (let i = 0; i < 10 && !/data: .*\n/.test(buf); i++) buf += Buffer.from((await rd.read()).value || []).toString(); await rd.cancel(); return JSON.parse((/data: (.*)/.exec(buf) || [0, '{}'])[1]); };
+
+  const accs = await rpc('accounts');
+  check('the phone sees the accounts by number, the second one active', accs.accounts.length === 2 && accs.accounts[0].n === 'Account 1 (Xtream)' && accs.accounts[1].n === 'Account 2 (Xtream)' && accs.accounts[0].on === 0 && accs.accounts[1].on === 1);
+  const s1 = await state();
+  check('state tells how many accounts and which is active', s1.accs === 2 && s1.acc === 1);
+  check('account names, usernames and the server never reach the phone', !/user|pass|127\.0\.0\.1|8765|"id"/.test(JSON.stringify([accs, s1])));
+  check('a stale account list is refused', !!(await rpc('account', { idx: 0, total: 3 })).error && !!(await rpc('account', { idx: 5, total: 2 })).error);
+  check('choosing the active account does nothing', (await rpc('account', { idx: 1, total: 2 })).same === 1);
+  const live2 = await rpc('list', { type: 'live', limit: 5 });
+  const other2 = await rpc('list', { type: 'live', q: 'other 1' });
+  await rpc('play', { sig: live2.sig, idx: 0, k: live2.items[0].k }); await t.playing(0.3);
+  const sw = await rpc('account', { idx: 0, total: 2 });
+  await t.pg.waitForFunction(() => window.IPTV.ui.screen === 'main' && window.IPTV.accounts.indexOf(window.IPTV.account) === 0 && !!window.IPTV.data.live, null, { timeout: 15000 });
+  check('switch account from the phone, even while something plays', sw.ok === 1 && sw.n === 'Account 1 (Xtream)' && await t.ev(() => !window.IPTV.player.active));
+  const live1 = await rpc('list', { type: 'live', limit: 5 });
+  await sleep(1300);   // the state goes out once a second
+  check('the phone now gets the other account\'s channels', other2.total > 0 && (await rpc('list', { type: 'live', q: 'other 1' })).total === 0 && live1.items.length === 5 && live1.sig !== live2.sig && (await state()).acc === 0);
+  check('a list from the other account is refused', !!(await rpc('play', { sig: live2.sig, idx: 0, k: live2.items[0].k })).error);
+
+  /* the real page */
+  const phone = await t.app.evaluate(async ({ BrowserWindow }, url) => {
+    const w = new BrowserWindow({ width: 400, height: 820, show: true, webPreferences: { partition: 'phone-acc' } });
+    await w.loadURL(url); return w.id;
+  }, base + '/#t=' + tok);
+  const ph = (await t.app.windows()).find((w) => w.url().indexOf(base) === 0) || (await t.app.waitForEvent('window'));
+  await ph.waitForSelector('#accBtn:not(.hidden)');
+  check('phone page: Switch account button names the active one', (await ph.innerText('#accBtn')).includes('now: Account 1'));
+  await ph.click('#nav >> text=Live'); await ph.waitForFunction(() => document.querySelectorAll('#items .row').length > 0);
+  const before = await ph.innerText('#items .row >> nth=0');
+  await ph.click('#nav >> text=Remote'); await ph.click('#accBtn');
+  await ph.waitForSelector('#sheet:not(.hidden)');
+  check('the sheet offers only the other account', await ph.locator('#sheetBtns button').count() === 2 && (await ph.innerText('#sheetBtns')).includes('Account 2 (Xtream)') && !(await ph.innerText('#sheet')).includes('user'));
+  await ph.screenshot({ path: path.join(__dirname, 'out', 'phone-accounts.png') });
+  await ph.click('#sheetBtns >> text=Account 2');
+  await t.pg.waitForFunction(() => window.IPTV.accounts.indexOf(window.IPTV.account) === 1 && window.IPTV.ui.screen === 'main' && !!window.IPTV.data.live, null, { timeout: 15000 });
+  await ph.waitForFunction(() => document.getElementById('accBtn').textContent.indexOf('now: Account 2') >= 0);
+  await ph.click('#nav >> text=Live'); await ph.waitForFunction((b) => { const r = document.querySelector('#items .row'); return r && r.innerText !== b; }, before);
+  check('tapping it switches the PC and the phone lists follow', (await ph.innerText('#items')).includes('Other 1'));
+  await t.app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).destroy(), phone);
+  await t.close();
+};
+
 /* The TV's phone remote: the TV build in Electron, its JS service (tv/service) under Node with a
    stand-in for the TV's message bus (test/fake-webos, test/luna-shim.js), and a phone over HTTP. */
 tests.tvremote = async () => {
@@ -1066,6 +1123,8 @@ tests.tvremote = async () => {
     check('arrow keys reach the TV app', await t.ev(() => window.IPTV.ui.zone !== 'tabs'));
     await rpc('key', { name: 'back' }); await sleep(150);
     check('Back from the phone is the TV remote\'s Back', await t.ev(() => window.IPTV.ui.zone === 'tabs'));
+    const tvAcc = await rpc('accounts');
+    check('TV: accounts by number only', tvAcc.accounts.length === 1 && tvAcc.accounts[0].n === 'Account 1 (Xtream)' && tvAcc.accounts[0].on === 1 && !/user|127\.0/.test(JSON.stringify(tvAcc)));
     check('typing needs a text box on the TV', /on the TV first/.test((await rpc('text', { value: 'x' })).error || ''));
 
     /* the real page in a phone-sized window says TV */

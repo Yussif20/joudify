@@ -135,6 +135,10 @@ install it once. The app opens even when the PC is off, waits, finds the PC on t
 volume while something is playing. Developers: `npm run apk` builds it (Android SDK + a JDK).
 
 If the phone cannot open the address, allow Joudify when Windows Firewall asks (Private networks).
+**Switch account:** with more than one saved account, the phone's Remote tab has a **Switch
+account** button. Accounts appear by number ("Account 2"), in the order of Settings > Accounts
+and playlists, because their names contain the login.
+
 **Settings > Disconnect all phones** makes every phone pair again. The phone never receives the
 subscription login or stream addresses, only names and pictures. It is off until you switch it on,
 and answers only devices on the home network.

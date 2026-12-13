@@ -85,6 +85,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: tou
 .rowbtns { display: flex; gap: 10px; margin-bottom: 10px; }
 .rowbtns button { flex: 1; }
 #typeForm { margin-top: 14px; }
+#accBtn { margin-top: 14px; }
 #typeForm label { display: block; font-size: 14px; margin: 0 4px 6px; }
 .typeRow { display: flex; gap: 10px; }
 .typeRow input { flex: 1; min-width: 0; }

@@ -14,6 +14,7 @@
   var eps = { sig: '', items: [], seasons: [], season: '' };
   var APP = window.JoudifyApp || null;   /* set when this page runs inside the Android app (android/) */
   var wasLost = false, lostFor = 0;
+  var lastGen = null;
   var DEV = 'PC';   /* what this page controls: 'PC', or 'TV' when the TV's service says so */
   var seeking = false, toastTimer = null, qTimer = null, typeTimer = null, navSig = '';
 
@@ -170,6 +171,8 @@
     $('hint').textContent = hint;
     show($('volRow'), s.vol != null);
     if (s.vol != null) $('bMute').textContent = s.muted ? 'Unmute' : 'Mute (' + s.vol + '%)';
+    show($('accBtn'), s.accs > 1 && s.screen !== 'login');
+    if (s.accs > 1) $('accBtn').textContent = 'Switch account (now: Account ' + (s.acc + 1) + ')';
     show($('typeForm'), !!inp);
     if (inp) {
       $('typeLabel').textContent = 'Type on the ' + DEV + (inp.ph ? ': ' + inp.ph : '');
@@ -179,6 +182,9 @@
   }
   function draw() {
     setStatus(); drawNav(); drawNow(); drawRemote(); markCurrent();
+    /* another account or profile on the device: the lists on the phone are no longer its lists */
+    if (state && lastGen !== null && state.gen !== lastGen && state.screen === 'main' && view !== 'remote') openList(view);
+    if (state && state.screen === 'main') lastGen = state.gen;
     if (APP) APP.playing(!!(state && state.now && state.vol != null));
   }
   function markCurrent() {
@@ -474,6 +480,19 @@
     sheet('Put Joudify Remote on the home screen', [], ios
       ? '1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nIt then opens from its own icon, like an app.'
       : '1. Tap the \u22EE menu of the browser (top right).\n2. Tap "Add to Home screen" (or "Install app").\n3. Tap Add.\n\nIt then opens from its own icon, like an app, and connects by itself.');
+  });
+
+  /* accounts: the phone sees them by number only, never their names (those hold the login) */
+  $('accBtn').addEventListener('click', function () {
+    rpc('accounts').then(function (r) {
+      if (!r || !r.accounts) { toast((r && r.error) || 'Cannot reach the ' + DEV); return; }
+      sheet('Switch account', r.accounts.filter(function (a) { return !a.on; }).map(function (a) {
+        var idx = r.accounts.indexOf(a);
+        return [a.n, function () {
+          cmd('account', { idx: idx, total: r.accounts.length }).then(function (x) { if (x && x.ok) toast('Switching to ' + a.n + '...'); });
+        }];
+      }), 'Numbered as in Settings > Accounts and playlists on the ' + DEV + '.');
+    }).catch(function (e) { if (e.message !== 'unpaired') toast('Cannot reach the ' + DEV); });
   });
 
   /* inside the Android app: "Switch" looks for another Joudify (the PC and the TV can both have one) */

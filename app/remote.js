@@ -7,7 +7,7 @@
   var A = window.IPTV, $ = A.$, P = A.plat, ui = A.ui, V = A.V;
   if (!P.hasRemote) return;
   var R = P.remote, info = { enabled: false, running: false, url: '', code: '', qr: '', phones: 0, error: '', others: [] };
-  var boxOpen = false, lists = {}, listOrder = [], lastSent = '', stateTimer = null;
+  var boxOpen = false, listGen = {}, lists = {}, listOrder = [], lastSent = '', stateTimer = null;
   var KEYS = { up: 38, down: 40, left: 37, right: 39, ok: 13, back: 27, pgup: 33, pgdn: 34, home: 36, end: 35 };
   var LIBS = { live: 1, vod: 1, series: 1 };
   var DEV = P.deviceName || 'PC', k;
@@ -28,12 +28,12 @@
   }
 
   function keep(sig, arr) {
-    if (!lists[sig]) { listOrder.push(sig); if (listOrder.length > 8) delete lists[listOrder.shift()]; }
-    lists[sig] = arr;
+    if (!lists[sig]) { listOrder.push(sig); if (listOrder.length > 8) { delete listGen[listOrder[0]]; delete lists[listOrder.shift()]; } }
+    lists[sig] = arr; listGen[sig] = A.gen;
   }
   function pickItem(p) {
     var arr = lists[String(p.sig || '')], i, k = String(p.k || '');
-    if (!arr) return null;
+    if (!arr || listGen[String(p.sig)] !== A.gen) return null;   /* a list of another account or before a reload */
     if (arr[p.idx] && A.itemKey(arr[p.idx]) === k) return { arr: arr, idx: p.idx };
     for (i = 0; i < arr.length; i++) if (A.itemKey(arr[i]) === k) return { arr: arr, idx: i };
     return null;
@@ -132,6 +132,29 @@
     cb({ ok: 1, f: card(hit.arr[hit.idx]).f ? 1 : 0 });
   };
 
+  /* ---------- accounts ----------
+     An account's name holds its username and server address, so the phone never gets it:
+     it sees "Account 2 (Xtream)", numbered as in Settings > Accounts and playlists. */
+  function accLabel(i) { return 'Account ' + (i + 1) + (A.accounts[i].kind === 'm3u' ? ' (playlist)' : ' (Xtream)'); }
+  M.accounts = function (p, cb) {
+    var out = [], i;
+    if (A.isKid()) return cb({ error: 'Not in a kid profile' });
+    for (i = 0; i < A.accounts.length; i++) out.push({ n: accLabel(i), on: A.accounts[i] === A.account ? 1 : 0 });
+    cb({ accounts: out });
+  };
+  M.account = function (p, cb) {
+    var why = ready(), i = p.idx | 0;
+    if (why) return cb({ error: why });
+    if (A.isKid()) return cb({ error: 'Not in a kid profile' });
+    if ((p.total | 0) !== A.accounts.length || !A.accounts[i]) return cb({ error: 'The accounts changed. Open the list again.' });
+    if (A.accounts[i] === A.account && !A.offline) return cb({ ok: 1, same: 1 });
+    if (A.pickOpen()) A.pickKey(A.K.BACK);
+    if (A.promptOpen()) A.promptDone(false);
+    if (ui.screen === 'player') A.stopPlay();
+    A.accountAction({ set: 'acc', acc: A.accounts[i] });
+    cb({ ok: 1, n: accLabel(i) }); push();
+  };
+
   /* ---------- keys, typing, playback ---------- */
   function sendKey(code) {
     var e = document.createEvent('Event');
@@ -189,6 +212,7 @@
       };
       if (A.imgUrl(it.i)) s.now.i = it.i;
     }
+    if (!A.isKid() && A.accounts.length > 1) { s.accs = A.accounts.length; s.acc = A.accounts.indexOf(A.account); }
     if (P.hasVolume) { s.vol = Math.round((A.settings.vol || 0) * 100); s.muted = A.settings.muted ? 1 : 0; }
     return s;
   }
