@@ -504,7 +504,7 @@ tests.profiles = async () => {
 };
 
 tests.downloads = async () => {
-  mock.state.mode = 'hls'; mock.state.slow = 0; mock.state.ranges = [];
+  mock.state.mode = 'hls'; mock.state.slow = 0; mock.state.ranges = []; mock.state.posters = true;
   const dld = fs.mkdtempSync(path.join(os.tmpdir(), 'iptv-dl-'));
   process.env.IPTV_DL_DIR = dld;
   const size = fs.statSync(path.join(__dirname, 'sample.webm')).size;
@@ -520,7 +520,7 @@ tests.downloads = async () => {
   await t.keys('d');
   check('movie downloads', await waitDone(1) && files().length === 1 && /^Movie 1 \[d\w+\]\.webm$/.test(files()[0]) && fs.statSync(path.join(dld, files()[0])).size === size);
   await t.pg.waitForFunction(() => document.getElementById('items').textContent.indexOf('Downloaded') >= 0);
-  check('the index does not hold the stream address', !/p@ss|p%40ss|8765/.test(fs.readFileSync(path.join(t.dir, 'downloads.json'), 'utf8').replace(/"path":"[^"]*"/g, '')));
+  check('the index does not hold the stream address', !/p@ss|p%40ss|\/movie\/|player_api/.test(fs.readFileSync(path.join(t.dir, 'downloads.json'), 'utf8').replace(/"path":"[^"]*"/g, '')));   // (a poster address may be there, a stream address never)
   mock.state.down = true;
   await t.keys('Enter'); await t.pg.waitForSelector('#player:not(.hidden)');
   check('plays the local copy with the server down', await t.playing(0.3) && (await t.ev(() => document.getElementById('video').currentSrc)).startsWith('iptv-file://'));
@@ -544,24 +544,54 @@ tests.downloads = async () => {
   check('downloads wait while a stream is playing', await t.pg.waitForFunction(() => window.pcBridge.dl.list().then((s) => s.hold && s.items[4].state === 'queued'), null, { timeout: 5000 }).then(() => true, () => false));
   await t.keys('Escape'); await t.pg.waitForSelector('#main:not(.hidden)');
   check('download continues after playback', await active());
-  await t.tab('dl'); await t.pg.waitForFunction(() => document.querySelectorAll('#items .row').length === 5);
-  check('Downloads tab lists all five with free space', (await t.text('#itemsHead')).includes('free space') && (await t.text('#items')).includes('Test Show'));
+  await t.tab('dl'); await t.pg.waitForFunction(() => document.querySelectorAll('#items .cell').length === 3);
+  check('Downloads tab: one poster per movie and one for the series, newest first', (await t.text('#itemsHead')).includes('free space') && (await t.text('#items .cell >> nth=0')).includes('Movie 2') && (await t.text('#items .cell >> nth=1')).includes('Test Show') && (await t.text('#items .cell >> nth=2')).includes('Movie 1'));
+  check('the series tile counts its episodes, the running download shows progress', /3 episodes/.test(await t.text('#items .cell >> nth=1 >> .dlst')) && /\u2193|Waiting/.test(await t.text('#items .cell >> nth=0 >> .dlst')));
+  s = await recs();
+  await t.pg.waitForFunction(() => { const i = document.querySelector('#items .cell:nth-child(3) img'); return i && i.naturalWidth > 0; }, null, { timeout: 8000 }).catch(() => {});
+  check('posters are kept with the downloads', s.items.every((x) => x.poster === 1) && fs.readdirSync(path.join(t.dir, 'dl-posters')).length === 5 && (await t.ev(() => document.querySelector('#items .cell:nth-child(3) img').src)).startsWith('iptv-file://') && await t.ev(() => document.querySelector('#items .cell:nth-child(3) img').naturalWidth > 0));
   await t.shot('downloads');
-  await t.pg.click('#items .row >> nth=4'); await t.pg.waitForSelector('#pick:not(.hidden)'); await t.keys('Enter'); await sleep(300);
+  await t.pg.click('#cats .row >> text=In progress'); await sleep(200);
+  check('In progress shows only the unfinished one', await t.pg.locator('#items .cell').count() === 1 && (await t.text('#items')).includes('Movie 2'));
+  await t.pg.click('#cats .row >> text=Movies'); await sleep(200);
+  check('Movies shows the two movies', await t.pg.locator('#items .cell').count() === 2 && !(await t.text('#items')).includes('Test Show'));
+  await t.pg.click('#cats .row >> text=Series'); await sleep(200);
+  check('Series shows the series', await t.pg.locator('#items .cell').count() === 1 && (await t.text('#items')).includes('Test Show'));
+  await t.pg.click('#cats .row >> text=All downloads'); await sleep(200);
+  await t.pg.click('#items .cell >> nth=0'); await t.pg.waitForSelector('#pick:not(.hidden)'); await t.keys('Enter'); await sleep(300);
   s = await recs(); const got = s.items[4].got;
-  check('pause keeps the partial file', s.items[4].state === 'paused' && got > 0 && files().some((f) => /\.part$/.test(f)));
+  check('pause keeps the partial file', s.items[4].state === 'paused' && got > 0 && files().some((f) => /\.part$/.test(f)) && /Paused/.test(await t.text('#items .cell >> nth=0 >> .dlst')));
   mock.state.slow = 0; mock.state.ranges = [];
-  await t.pg.click('#items .row >> nth=4'); await t.pg.waitForSelector('#pick:not(.hidden)'); await t.keys('Enter');
+  await t.pg.click('#items .cell >> nth=0'); await t.pg.waitForSelector('#pick:not(.hidden)'); await t.keys('Enter');
   check('resume continues from where it stopped', await waitDone(5) && mock.state.ranges.some((r) => +r.split(':')[1] > 0) && !files().some((f) => /\.part$/.test(f)));
   check('resumed file is complete', files().filter((f) => /^Movie 2/.test(f)).length === 1 && fs.statSync(path.join(dld, files().filter((f) => /^Movie 2/.test(f))[0])).size === size);
+  // the series: its episodes in order, the next downloaded one plays by itself
+  await t.pg.click('#items .cell >> nth=1'); await t.pg.waitForFunction(() => document.querySelectorAll('#items .row').length === 3);
+  check('the series opens to its episodes in order', (await t.text('#itemsHead')).includes('Test Show') && /S1 E1/.test(await t.text('#items .row >> nth=0')) && /S1 E3|S2 E1/.test(await t.text('#items .row >> nth=2')));
+  await t.shot('dl-series');
+  mock.state.down = true;
+  await t.pg.click('#items .row >> nth=0'); await t.pg.waitForSelector('#player:not(.hidden)');
+  check('an episode plays from the file', await t.playing(0.3) && (await t.ev(() => document.getElementById('video').currentSrc)).startsWith('iptv-file://'));
+  const first = await t.ev(() => window.IPTV.player.item.n);
+  await t.ev(() => { const v = document.getElementById('video'); v.currentTime = v.duration - 0.3; });
+  check('when it ends the next downloaded episode starts', await t.pg.waitForFunction((n) => { const p = window.IPTV.player; return p.active && p.item.n !== n && document.getElementById('video').currentSrc.indexOf('iptv-file://') === 0 && document.getElementById('video').currentTime < 3; }, first, { timeout: 15000 }).then(() => true, () => false) && await t.ev(() => window.IPTV.player.idx === 1 && window.IPTV.player.list.length === 3));
+  await t.keys('Escape'); await t.pg.waitForSelector('#main:not(.hidden)'); mock.state.down = false;
+  check('Back returns to the episodes', await t.pg.locator('#items .row').count() === 3);
   // delete one episode with the Delete key
-  await t.tab('dl'); await t.keys('ArrowDown', 'ArrowDown', 'Delete'); await t.pg.waitForSelector('#pick:not(.hidden)'); await t.keys('Enter');
-  await t.pg.waitForFunction(() => document.querySelectorAll('#items .row').length === 4);
+  await t.keys('ArrowDown', 'ArrowDown', 'ArrowDown', 'Delete'); await t.pg.waitForSelector('#pick:not(.hidden)'); await t.keys('Enter');
+  await t.pg.waitForFunction(() => document.querySelectorAll('#items .row').length === 2);
   check('Delete removes the download and its file', files().length === 4);
+  await t.keys('Escape'); await t.pg.waitForFunction(() => document.querySelectorAll('#items .cell').length === 3);
+  check('the series tile now counts two', /2 episodes/.test(await t.text('#items .cell >> nth=1 >> .dlst')));
+  await t.pg.click('#items .cell >> nth=1'); await t.pg.waitForSelector('#items .row'); await t.keys('Escape'); await sleep(150);
+  await t.keys('Delete'); await t.pg.waitForSelector('#pick:not(.hidden)');
+  check('Delete on a series tile offers to delete all its episodes', /all its downloaded episodes \(2\)/.test(await t.text('#pick')));
+  await t.keys('Escape'); await sleep(150);
+  check('and Back keeps them', files().length === 4);
   // kid profile: only downloads of what she may watch
   await t.ev(() => { const A = window.IPTV; A.profiles.list.push({ id: 'pk', name: 'Kid', kid: true, limit: 0 }); A.saveProfiles(); A.loadKidMarks(); A.toggleKid({ cat: '50', type: 'vod' }); A.setProfile(A.profiles.list[1]); });
   await t.pg.waitForSelector('#items.kidgrid .cell'); await t.tab('dl'); await sleep(200);
-  check('kid sees only allowed downloads', await t.pg.locator('#items .row').count() === 1 && (await t.text('#items')).includes('Movie 1'));
+  check('kid sees only allowed downloads', await t.pg.locator('#items .cell').count() === 1 && (await t.text('#items')).includes('Movie 1'));
   await t.keys('ArrowDown', 'Delete', 'd'); await sleep(200);
   check('kid cannot delete downloads', !(await t.pg.isVisible('#pick')) && files().length === 4);
   await t.close();
@@ -570,17 +600,20 @@ tests.downloads = async () => {
   t = await launch(t.dir); await t.pg.waitForSelector('#profiles:not(.hidden), [data-f=offline]:not(.hidden)');
   check('offline: the retry screen offers the downloads', await t.pg.isVisible('[data-f=offline]'));
   await t.shot('offline-login');
-  await t.pg.click('[data-f=offline]'); await t.pg.waitForSelector('#profiles:not(.hidden)'); await t.keys('Enter'); await t.pg.waitForSelector('#items .row');
+  await t.pg.click('[data-f=offline]'); await t.pg.waitForSelector('#profiles:not(.hidden)'); await t.keys('Enter'); await t.pg.waitForSelector('#items .cell');
   const tb = await t.text('#tabs');
-  check('offline: only Downloads', tb.includes('Downloads') && !tb.includes('Live TV') && !tb.includes('Settings') && await t.pg.locator('#items .row').count() === 5);
-  await t.pg.click('#items .row >> nth=2'); await t.pg.waitForSelector('#player:not(.hidden)');
+  check('offline: only Downloads', tb.includes('Downloads') && !tb.includes('Live TV') && !tb.includes('Settings') && await t.pg.locator('#items .cell').count() === 4);
+  check('offline: the posters still show', await t.pg.waitForFunction(() => { const i = document.querySelector('#items .cell:nth-child(4) img'); return i && i.naturalWidth > 0; }, null, { timeout: 8000 }).then(() => true, () => false));
+  await t.shot('dl-offline');
+  await t.pg.click('#items .cell >> nth=3'); await t.pg.waitForSelector('#player:not(.hidden)');
   check('offline: a download plays after a restart', await t.playing(0.3));
   await t.keys('Escape'); await t.pg.waitForSelector('#main:not(.hidden)');
   mock.state.down = false;
-  await t.pg.click('#items .row >> nth=0'); await t.pg.waitForFunction(() => document.getElementById('tabs').textContent.indexOf('Live TV') >= 0, null, { timeout: 15000 });
+  await t.pg.click('#items .cell >> nth=0'); await t.pg.waitForFunction(() => document.getElementById('tabs').textContent.indexOf('Live TV') >= 0, null, { timeout: 15000 });
   check('Try to connect again goes back online', await t.ev(() => !window.IPTV.offline));
   check('no console errors', t.errors.length === 0);
   await t.close();
+  mock.state.posters = false;
   delete process.env.IPTV_DL_DIR;
 };
 

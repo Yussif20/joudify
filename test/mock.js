@@ -46,7 +46,7 @@ function handle(req, res) {
     else if (a === 'get_vod_categories') out = L.vodCats;
     else if (a === 'get_vod_streams') out = state.posters ? L.vod.map(function (v) { v.stream_icon = 'http://' + req.headers.host + '/img/' + v.stream_id + '.png'; return v; }) : L.vod;
     else if (a === 'get_series_categories') out = L.serCats;
-    else if (a === 'get_series') out = L.series.map(function (v) { var c = {}, k; for (k in v) c[k] = v[k]; if (c.backdrop_path) c.backdrop_path = [c.backdrop_path[0].replace('BACK', 'http://' + req.headers.host)]; return c; });
+    else if (a === 'get_series') out = L.series.map(function (v) { var c = {}, k; for (k in v) c[k] = v[k]; if (c.backdrop_path) c.backdrop_path = [c.backdrop_path[0].replace('BACK', 'http://' + req.headers.host)]; if (state.posters) c.cover = 'http://' + req.headers.host + '/img/s' + c.series_id + '.png'; return c; });
     else if (a === 'get_series_info') out = {
       info: { name: 'Test Show', plot: 'A show about tests.', cast: 'Ann, Bob', genre: 'Comedy', releaseDate: '2020-01-01', rating: '8.1', backdrop_path: ['http://' + req.headers.host + '/img/back300.png'] },
       episodes: {

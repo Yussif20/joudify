@@ -19,7 +19,7 @@
   function grows(id) { var c = userCols(); return kidTab(id || curTab()) ? 2 : !c ? 3 : c > 3 ? 2 : 1; }
   V.userCols = userCols;
   V.cols = cols; V.grows = grows; V.kidTab = kidTab;
-  function hasLeft(id) { var k = subKind(); return k ? k === 'episodes' : (id !== 'settings' && id !== 'dl' && id !== 'kswitch' && !kidTab(id)); }
+  function hasLeft(id) { var k = subKind(); return k ? k === 'episodes' : (id !== 'settings' && (id !== 'dl' || !A.offline && !A.isKid()) && id !== 'kswitch' && !kidTab(id)); }
   function anyHidden(type) { var h = A.user.hidden[type], k; for (k in h) if (h.hasOwnProperty(k)) return true; return false; }
   function viewState() { return ui.sub ? ui.sub : ui.st[curTab()]; }
   function viewItems() { return viewState().items; }
@@ -28,6 +28,7 @@
   function gridOn(id) {
     var s, c;
     if (kidTab(id)) return !ui.sub;
+    if (id === 'dl') return !ui.sub;
     if (ui.sub || !A.settings.grid) return false;
     if (id === 'vod' || id === 'series') return true;
     if (id !== 'search' && id !== 'fav') return false;
@@ -57,6 +58,8 @@
     } else if (id === 'fav') {
       out = [{ id: '*', name: T('All favorites') }, { id: 'recent', name: T('Recently watched') }, { id: 'live', name: T('Live TV') },
              { id: 'vod', name: T('Movies') }, { id: 'series', name: T('Series') }];
+    } else if (id === 'dl' && A.dlCats) {
+      out = A.dlCats();
     } else if (id === 'search') {
       out = [{ id: '*', name: T('All') }, { id: 'live', name: T('Live TV') }, { id: 'vod', name: T('Movies') }, { id: 'series', name: T('Series') }];
     }
@@ -134,7 +137,7 @@
     } else if (id === 'kcont') {
       out = A.user.recent.slice(0);
     } else if (id === 'dl' && A.dlRows) {
-      out = A.dlRows();
+      out = A.dlRows(cat ? cat.id : '*');
     }
     s.items = out;
     if (s.itemSel >= out.length) s.itemSel = Math.max(0, out.length - 1);
@@ -224,6 +227,7 @@
   }
   function cell(it, i, mixed) {
     var img = A.imgUrl(it.i);
+    if (it.dl && A.dlCell) return A.dlCell(it, i);
     return '<div class="cell" data-i="' + i + '"><div class="ph' + (it.t === 'live' ? ' logo' : '') + '">' +
       (img && it.t === 'live' ? '' : '<span class="phname" dir="auto">' + esc(it.n) + '</span>') +      /* shows until the poster has arrived */
       (img ? '<img decoding="async" src="' + esc(img) + '">' : '') +
@@ -439,7 +443,7 @@
     $('searchBox').className = (id === 'search' && !k ? '' : 'hidden') + (ui.zone === 'input' ? ' foc' : '');
 
     /* categories (or seasons) */
-    $('catsHead').textContent = k === 'episodes' ? T('Seasons') : (id === 'search' ? T('Search in') : (id === 'fav' ? T('Show') : T('Categories')));
+    $('catsHead').textContent = k === 'episodes' ? T('Seasons') : (id === 'search' ? T('Search in') : (id === 'fav' || id === 'dl' ? T('Show') : T('Categories')));
     h = '';
     top = win(cs, 'catSel', 'catTop', cs.cats.length, 9);
     end = Math.min(cs.cats.length, top + 9);

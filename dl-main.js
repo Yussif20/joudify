@@ -23,6 +23,39 @@ const defaultDir = () => {
   return fs.existsSync(old) ? old : path.join(app.getPath('videos'), 'Joudify');
 };
 const dir = () => S.dir || defaultDir();
+// posters are kept next to the index, so the Downloads tab has pictures without a connection
+const posterDir = () => path.join(app.getPath('userData'), 'dl-posters');
+const posterFile = (id) => path.join(posterDir(), id + '.img');
+function fetchPoster(rec, url, hops) {
+  let u;
+  if (typeof url !== 'string' || url.length > 2000 || !/^https?:\/\/\S+$/i.test(url)) return;
+  try { u = new URL(url); } catch (e) { return; }
+  const req = (u.protocol === 'https:' ? https : http).get(u, { headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'image/*,*/*' } }, (res) => {
+    const code = res.statusCode, bufs = []; let n = 0;
+    if (code >= 300 && code < 400 && res.headers.location && (hops || 0) < 4) {
+      res.resume();
+      try { return fetchPoster(rec, new URL(res.headers.location, u).toString(), (hops || 0) + 1); } catch (e) { return; }
+    }
+    if (code !== 200) return res.resume();
+    res.on('data', (b) => { n += b.length; if (n > 4 * 1024 * 1024) req.destroy(); else bufs.push(b); });
+    res.on('end', () => {
+      const b = Buffer.concat(bufs);
+      if (!imageType(b) || !S.items.includes(rec)) return;
+      try { fs.mkdirSync(posterDir(), { recursive: true }); fs.writeFileSync(posterFile(rec.id), b); rec.poster = 1; changed(true); } catch (e) {}
+    });
+    res.on('error', () => {});
+  });
+  req.setTimeout(20000, () => req.destroy());
+  req.on('error', () => {});
+}
+function imageType(b) {
+  if (b.length < 12) return '';
+  if (b[0] === 0xff && b[1] === 0xd8) return 'image/jpeg';
+  if (b[0] === 0x89 && b[1] === 0x50) return 'image/png';
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  if (b.toString('latin1', 0, 3) === 'GIF') return 'image/gif';
+  return '';
+}
 const find = (id) => S.items.find((r) => r.id === id);
 
 function seal(s) { return safeStorage.isEncryptionAvailable() ? '1' + safeStorage.encryptString(s).toString('base64') : '0' + Buffer.from(s, 'utf8').toString('base64'); }
@@ -42,7 +75,7 @@ function saveNow() { try { fs.writeFileSync(indexFile(), JSON.stringify(S)); } c
 function save() { if (!saveTimer) saveTimer = setTimeout(() => { saveTimer = null; saveNow(); }, 1000); }
 
 // What the page may see: never the stream address (it contains the login).
-function pub(r) { return { id: r.id, key: r.key, item: r.item, title: r.title, sub: r.sub, size: r.size, got: r.got, state: r.state, err: r.err || '', ext: r.ext }; }
+function pub(r) { return { id: r.id, key: r.key, item: r.item, title: r.title, sub: r.sub, size: r.size, got: r.got, state: r.state, err: r.err || '', ext: r.ext, poster: r.poster ? 1 : 0 }; }
 function snapshot() {
   let free = 0;
   try { const st = fs.statfsSync(fs.existsSync(dir()) ? dir() : path.dirname(dir())); free = st.bavail * st.bsize; } catch (e) {}
@@ -126,7 +159,7 @@ function request(c, url, have, hops) {
   req.on('error', () => fail(c, 'Cannot reach the server'));
 }
 
-function removeFiles(rec) { for (const f of [rec.path, rec.path + '.part']) try { fs.unlinkSync(f); } catch (e) {} }
+function removeFiles(rec) { for (const f of [rec.path, rec.path + '.part', posterFile(rec.id)]) try { fs.unlinkSync(f); } catch (e) {} }
 
 function start(o) {
   if (!o || typeof o.url !== 'string' || !/^https?:\/\/\S+$/i.test(o.url) || o.url.length > 4000) return null;
@@ -137,6 +170,7 @@ function start(o) {
   const old = S.items.find((r) => r.key === o.key);
   if (old) {
     if (old.state === 'error' || old.state === 'paused' || old.state === 'missing') { old.u = seal(o.url); old.state = 'queued'; old.err = ''; changed(true); pump(); }
+    if (!old.poster) fetchPoster(old, o.poster);
     return old.id;
   }
   const ext = /^[a-z0-9]{2,4}$/i.test(o.ext || '') ? String(o.ext).toLowerCase() : 'mp4';
@@ -145,6 +179,7 @@ function start(o) {
   // the file name is built here; the page only supplies display text
   const file = path.join(dir(), sub || '', (sub ? title : title) + ' [' + id + '].' + ext);
   S.items.push({ id, key: o.key, item, title: String(o.title || '').slice(0, 200), sub: String(o.sub || '').slice(0, 200), ext, path: file, size: 0, got: 0, state: 'queued', u: seal(o.url) });
+  fetchPoster(S.items[S.items.length - 1], o.poster);
   changed(true); pump();
   return id;
 }
@@ -153,6 +188,11 @@ function serve(request) {
   let id = '';
   try { id = new URL(request.url).hostname; } catch (e) {}
   const rec = find(id);
+  if (rec && /^\/p(\.|$)/.test(new URL(request.url).pathname)) {
+    let b;
+    try { b = fs.readFileSync(posterFile(rec.id)); } catch (e) { return new Response('', { status: 404 }); }
+    return new Response(b, { status: 200, headers: { 'Content-Type': imageType(b) || 'image/jpeg', 'Cache-Control': 'max-age=86400' } });
+  }
   if (!rec || rec.state !== 'done') return new Response('', { status: 404 });
   let st;
   try { st = fs.statSync(rec.path); } catch (e) { return new Response('', { status: 404 }); }
@@ -176,6 +216,7 @@ exports.init = (windowGetter) => {
   protocol.handle(SCHEME, serve);
   ipcMain.handle('dl-list', () => snapshot());
   ipcMain.handle('dl-start', (e, o) => start(o));
+  ipcMain.handle('dl-poster', (e, id, url) => { const r = find(id); if (r && !r.poster) fetchPoster(r, url); return !!r; });
   ipcMain.handle('dl-pause', (e, id) => {
     const r = find(id); if (!r || (r.state !== 'active' && r.state !== 'queued')) return false;
     if (cur && cur.rec === r) stopCurrent();

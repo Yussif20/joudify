@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('pcBridge', {
     pause: (id) => ipcRenderer.invoke('dl-pause', id),
     resume: (id) => ipcRenderer.invoke('dl-resume', id),
     remove: (id) => ipcRenderer.invoke('dl-remove', id),
+    poster: (id, url) => ipcRenderer.invoke('dl-poster', id, url),
     hold: (on) => ipcRenderer.invoke('dl-hold', on),
     folder: () => ipcRenderer.invoke('dl-folder'),
     openFolder: () => ipcRenderer.invoke('dl-open-folder'),

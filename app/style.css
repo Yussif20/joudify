@@ -418,6 +418,12 @@ body.nomotion .pkey { transition: none; }
 .rcode { font-size: 6vh; font-weight: 600; letter-spacing: .12em; color: #fff; }
 .rerr { color: #ff6b81; }
 
+/* Downloads tab: posters with a state badge; a series tile looks like a small stack */
+.dlc .dlst { font-size: 1.8vh; max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dlc .dlst.st-active { color: #fff; background: #6f42f5; }
+.dlc .dlst.st-error, .dlc .dlst.st-missing { color: #fff; background: #c0344f; }
+.dlg .ph { box-shadow: .5vh -.5vh 0 #3a2d63, 1vh -1vh 0 #2a2046; }
+
 /* ---------- Arabic: right-to-left ----------
    body.rtl + dir="rtl" (lang.js). Flex rows mirror by themselves; these rules move the gaps
    and corner badges to the other side. The player and the PIN keypad stay left-to-right. */

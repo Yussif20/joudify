@@ -105,6 +105,7 @@
     hasDownloads: !!(B && B.dl),   /* offline copies of movies and episodes */
     dl: B && B.dl,
     dlUrl: function (id, ext) { return 'iptv-file://' + id + '/v.' + (ext || 'mp4'); },
+    dlPoster: function (id) { return 'iptv-file://' + id + '/p.img'; },
     showPassword: false,
     canPickFile: !!window.FileReader,
     formats: ['m3u8', 'ts'], /* live engines this platform can try */
