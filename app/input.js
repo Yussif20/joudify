@@ -1,6 +1,7 @@
 /* Actions and input for the main screen: keys, pointer, channel numbers. */
 (function () {
   'use strict';
+  var T = window.IPTV.t;
   var A = window.IPTV, $ = A.$, show = A.show, P = A.plat, K = A.K, ui = A.ui, V = A.V;
 
   /* ---------- tabs ---------- */
@@ -51,7 +52,7 @@
     if (ep && !it.sr) {
       /* an episode saved by an older version: find its series by name */
       findSeries(it, function (sr) {
-        if (!sr) { A.toast('Could not find this series in the list'); return; }
+        if (!sr) { A.toast(T('Could not find this series in the list')); return; }
         A.toggleFav(it);
         if (A.player.active) A.showOsd(); else V.render();
       });
@@ -62,10 +63,10 @@
     k = A.itemKey(it);
     if (A.favIdx[k]) {
       for (i = f.length - 1; i >= 0; i--) if (A.itemKey(f[i]) === k) f.splice(i, 1);
-      A.toast(ep ? 'Series removed from favorites' : 'Removed from favorites');
+      A.toast(ep ? T('Series removed from favorites') : T('Removed from favorites'));
     } else {
       f.push(A.itemCopy(it));
-      A.toast(ep ? 'Series added to favorites' : 'Added to favorites');
+      A.toast(ep ? T('Series added to favorites') : T('Added to favorites'));
     }
     A.saveUser('favs');
     A.rebuildFavIdx();
@@ -74,8 +75,8 @@
   function toggleHidden(id, cat) {
     var h = A.user.hidden[id];
     if (!cat || cat.id === '*' || !A.canManage()) return;
-    if (h[cat.id]) { delete h[cat.id]; A.toast('Category is visible again'); }
-    else { h[cat.id] = 1; A.toast(A.settings.showHidden ? 'Category hidden' : 'Category hidden. Un-hide it from Settings.'); }
+    if (h[cat.id]) { delete h[cat.id]; A.toast(T('Category is visible again')); }
+    else { h[cat.id] = 1; A.toast(A.settings.showHidden ? T('Category hidden') : T('Category hidden. Un-hide it from Settings.')); }
     A.saveUser('hidden');
     V.rebuild(id, true);
   }
@@ -90,7 +91,7 @@
   function openSeries(it) {
     var sub = {
       kind: 'episodes', title: it.n, item: it, info: A.listInfo(it), loading: true,
-      cats: [{ id: '*', name: 'All seasons' }], catSel: 0, catTop: 0, all: [], items: [], itemSel: 0, itemTop: 0
+      cats: [{ id: '*', name: T('All seasons') }], catSel: 0, catTop: 0, all: [], items: [], itemSel: 0, itemTop: 0
     };
     ui.sub = sub; ui.zone = 'items'; V.render();
     A.seriesInfo(it, function (err, d) {
@@ -99,7 +100,7 @@
       sub.loading = false;
       if (err) { A.toast(err); A.touch(); V.render(); return; }
       sub.info = d.info; sub.all = d.episodes; sub.thumbs = d.thumbs;
-      for (i = 0; i < d.seasons.length; i++) sub.cats.push({ id: d.seasons[i], name: 'Season ' + d.seasons[i] });
+      for (i = 0; i < d.seasons.length; i++) sub.cats.push({ id: d.seasons[i], name: T('Season ') + d.seasons[i] });
       V.buildSubItems(sub);
       /* start on the episode watched most recently */
       for (i = 0; i < sub.items.length; i++) { p = A.user.pos[A.itemKey(sub.items[i])]; if (p && p.at > at) { at = p.at; best = i; } }
@@ -115,12 +116,14 @@
     A.vodInfo(it, function (info) {
       if (ui.sub !== sub) return;
       sub.loading = false; sub.info = info;
+      V.detailButtons(sub);   /* the trailer button depends on the details */
       V.render();
     });
   }
   function detailAction(sub, b) {
     if (!b) return;
     if (b.act === 'fav') { A.toggleFav(sub.item); V.detailButtons(sub); V.render(); return; }
+    if (b.act === 'trailer') { A.openTrailer(sub.info); return; }
     if (b.act === 'kid') { A.toggleKid(sub.item); return; }
     if (b.act === 'dl') { A.dlAction(sub.item); return; }
     A.startPlay(sub.list, sub.idx, { fromStart: b.act === 'play' });
@@ -129,6 +132,10 @@
   /* ---------- settings ---------- */
   function doSetting(row) {
     var S = A.settings, i, id, sub;
+    if (row.set === 'lang') {
+      A.pick('Language  ·  \u0627\u0644\u0644\u063a\u0629', ['English', '\u0627\u0644\u0639\u0631\u0628\u064a\u0629', T('Cancel')], function (n) { if (n < 2 && (n === 1) !== A.rtl) A.setLang(n === 1 ? 'ar' : 'en'); });
+      return;
+    }
     if (!A.canManage() && row.set !== 'profiles' && row.set !== 'switchProf') return;
     if (row.set === 'autoLast') S.autoLast = !S.autoLast;
     else if (row.set === 'autoResume') S.autoResume = !S.autoResume;
@@ -139,17 +146,17 @@
     else if (row.set === 'grid') S.grid = !S.grid;
     else if (row.set === 'fmt') S.fmt = S.fmt === 'ts' ? 'm3u8' : 'ts';
     else if (row.set === 'reload') {
-      if (A.account.file) { A.toast('This playlist came from a file. Add the file again to update it.'); return; }
+      if (A.account.file) { A.toast(T('This playlist came from a file. Add the file again to update it.')); return; }
       A.dropCache(A.account.id);
       A.resetData();
       for (i = 0; i < A.ALL_TABS.length; i++) {
         id = A.ALL_TABS[i].id;
         if (id !== 'settings') ui.st[id] = { catSel: 0, catTop: 0, itemSel: 0, itemTop: 0, cats: [], items: [] };
       }
-      A.toast('Lists will reload when you open each section');
+      A.toast(T('Lists will reload when you open each section'));
       return;
     } else if (row.set === 'accounts') {
-      sub = { kind: 'accounts', title: 'Accounts and playlists', items: [], itemSel: Math.max(0, A.accounts.indexOf(A.account)), itemTop: 0 };
+      sub = { kind: 'accounts', title: T('Accounts and playlists'), items: [], itemSel: Math.max(0, A.accounts.indexOf(A.account)), itemTop: 0 };
       V.accountRows(sub);
       ui.sub = sub; ui.zone = 'items'; V.render();
       return;
@@ -199,9 +206,9 @@
     var n = parseInt(A.num.buf, 10), hit, s, i;
     A.numCancel();
     if (!n) return;
-    if (!A.data.live) { A.toast('The channel list is still loading'); return; }
+    if (!A.data.live) { A.toast(T('The channel list is still loading')); return; }
     hit = A.channelByNumber(n);
-    if (!hit) { A.toast('No channel ' + n); return; }
+    if (!hit) { A.toast(T('No channel ') + n); return; }
     if (ui.screen === 'player') { A.playChannel(hit); return; }
     /* in the list: jump to the channel */
     s = ui.st.live;
@@ -249,6 +256,8 @@
     }
 
     if (A.pickOpen()) return A.pickKey(k);
+    /* trailer of the open series or movie: its own key, or the red button where there is none */
+    if ((k === K.TRAILER || (k === K.RED && !P.label.trailer)) && sub && (kind === 'episodes' || kind === 'detail') && A.canTrailer(sub.info)) { A.openTrailer(sub.info); return true; }
     if (k === K.PROF && A.profiles.list.length > 1) { A.showProfiles(); return true; }
     if (A.num.buf) {
       if (k === K.OK) { A.numCommit(); return true; }
@@ -263,7 +272,7 @@
       if (k === K.DOWN || k === K.OK) { enterBody(); V.render(); return true; }
       if (k === K.BACK || k === K.ESC) {
         if (Date.now() - ui.backAt < 2500) P.exit();
-        else { ui.backAt = Date.now(); A.toast('Press ' + P.label.back + ' again to exit'); }
+        else { ui.backAt = Date.now(); A.toast(T('Press ') + P.label.back + T(' again to exit')); }
         return true;
       }
       return false;
@@ -361,7 +370,7 @@
     A.locked = !!on && !!P.hasLock;
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     show($('lock'), A.locked);
-    if (A.locked) lockFlash(); else { clearTimeout(lockTimer); A.toast('Unlocked'); }
+    if (A.locked) lockFlash(); else { clearTimeout(lockTimer); A.toast(T('Unlocked')); }
   };
   (function () {
     var box = $('lock'), names = ['click', 'dblclick', 'mousedown', 'mouseup', 'wheel', 'contextmenu'], i;
@@ -393,14 +402,14 @@
     var H = P.help, h, i, j, half;
     helpOpen = !!on && !!H;
     if (helpOpen) {
-      h = '<div id="helpBox"><h1>Keys</h1><div class="hcol">';
+      h = T('<div id="helpBox"><h1>Keys</h1><div class="hcol">');
       half = Math.floor(H.length / 2);
       for (i = 0; i < H.length; i++) {
         if (i === half) h += '</div><div class="hcol">';
         h += '<h2>' + A.esc(H[i][0]) + '</h2>';
         for (j = 0; j < H[i][1].length; j++) h += '<div class="hrow"><b>' + A.esc(H[i][1][j][0]) + '</b>' + A.esc(H[i][1][j][1]) + '</div>';
       }
-      A.setHtml($('help'), h + '</div><div class="hnote">Press any key or click to close</div></div>');
+      A.setHtml($('help'), h + T('</div><div class="hnote">Press any key or click to close</div></div>'));
     }
     show($('help'), helpOpen);
   }
@@ -437,6 +446,8 @@
     sc = P.shortcut && ui.screen !== 'login' && !A.pickOpen() ? P.shortcut(k, e, inInput) : '';
     if (sc) { e.preventDefault(); doShortcut(sc); return; }
     if (!inInput) k = P.mapKey(k, e);
+    /* right-to-left: the screens are mirrored, so Left and Right swap (the player is not mirrored) */
+    if (A.rtl && !inInput && ui.screen !== 'player') k = k === K.LEFT ? K.RIGHT : (k === K.RIGHT ? K.LEFT : k);
     if (k === 9 && ui.screen !== 'login') { e.preventDefault(); return; }
     if (k === K.LOCK && ui.screen !== 'login') { A.setLock(true); e.preventDefault(); return; }   /* Tab would move the browser focus */
     if (ui.screen === 'player') used = A.onKeyPlayer(k, e);
@@ -488,6 +499,7 @@
     if (!ui.sub || ui.sub.kind !== 'episodes') return;
     if (e.target.getAttribute('data-fav')) { A.toggleFav(ui.sub.item); V.render(); }
     else if (e.target.getAttribute('data-kid')) A.toggleKid(ui.sub.item);
+    else if (e.target.getAttribute('data-trailer')) A.openTrailer(ui.sub.info);
     else if (e.target.getAttribute('data-dls') && A.dlSeason) A.dlSeason(ui.sub);
   });
   $('items').addEventListener('click', function (e) {

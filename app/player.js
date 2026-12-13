@@ -1,6 +1,7 @@
 /* The player: engines, recovery, OSD, control bar, tracks, resume. */
 (function () {
   'use strict';
+  var T = window.IPTV.t;
   var A = window.IPTV, $ = A.$, esc = A.esc, show = A.show, setHtml = A.setHtml, P = A.plat, K = A.K, ui = A.ui, V = A.V;
   var video = $('video');
   var pl = A.player = {
@@ -8,7 +9,7 @@
     failed: false, retry: 0, gen: 0, eng: null, menu: null, noResume: null, stalls: 0
   };
   var osdTimer = null, posTimer = null, stableTimer = null, stallTimer = null, retryTimer = null, lastOsd = 0, lastSave = 0;
-  var ASPECTS = ['fit', 'fill', 'stretch'], ASPECT_NAME = { fit: 'Fit', fill: 'Fill', stretch: 'Stretch' };
+  var ASPECTS = ['fit', 'fill', 'stretch'], ASPECT_NAME = { fit: T('Fit'), fill: T('Fill'), stretch: T('Stretch') };
 
   var LOCK_SVG = $('lockBtn').innerHTML.replace(/\s*Lock\s*$/, '');
 
@@ -44,21 +45,21 @@
         if (a > 0.3) { clearTimeout(stallTimer); pmsg(''); }
         return;
       }
-      pmsg('Buffering... ' + Math.min(99, Math.floor(a * 100 / hold.goal)) + '%');
+      pmsg(T('Buffering... ') + Math.min(99, Math.floor(a * 100 / hold.goal)) + '%');
     }, 250);
   }
 
   /* ---------- stream info (key I) ---------- */
   var infoTimer = null;
-  function kbps(b) { return b >= 1e6 ? (b / 1e6).toFixed(1) + ' Mbit/s' : Math.round(b / 1000) + ' kbit/s'; }
+  function kbps(b) { return b >= 1e6 ? (b / 1e6).toFixed(1) + T(' Mbit/s') : Math.round(b / 1000) + T(' kbit/s'); }
   function drawInfo() {
-    var s = pl.eng && pl.eng.stats ? pl.eng.stats() : { name: 'Direct', bps: 0 }, q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null, a = ahead();
+    var s = pl.eng && pl.eng.stats ? pl.eng.stats() : { name: T('Direct'), bps: 0 }, q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null, a = ahead();
     A.setHtml($('pinfo'),
-      '<b>Picture</b>  ' + (video.videoWidth ? video.videoWidth + ' x ' + video.videoHeight : '-') + '\n' +
-      '<b>Player</b>   ' + A.esc(s.name) + '\n' +
-      '<b>Buffer</b>   ' + a.toFixed(1) + ' s ahead' + (hold.on ? '  (refilling to ' + hold.goal + ' s)' : '') + '\n' +
-      (s.bps ? '<b>Speed</b>    ' + kbps(s.bps) + '\n' : '') +
-      '<b>Stalls</b>   ' + pl.stalls + (q ? '     <b>Dropped frames</b>  ' + q.droppedVideoFrames : ''));
+      T('<b>Picture</b>  ') + (video.videoWidth ? video.videoWidth + ' x ' + video.videoHeight : '-') + '\n' +
+      T('<b>Player</b>   ') + A.esc(s.name) + '\n' +
+      T('<b>Buffer</b>   ') + a.toFixed(1) + T(' s ahead') + (hold.on ? T('  (refilling to ') + hold.goal + ' s)' : '') + '\n' +
+      (s.bps ? T('<b>Speed</b>    ') + kbps(s.bps) + '\n' : '') +
+      T('<b>Stalls</b>   ') + pl.stalls + (q ? T('     <b>Dropped frames</b>  ') + q.droppedVideoFrames : ''));
   }
   function toggleInfo(on) {
     clearInterval(infoTimer);
@@ -87,7 +88,7 @@
   function setSrc() {
     var it = pl.item, url = A.streamUrl(it, pl.fmt), gen, pr;
     if (A.dlHold) A.dlHold(url);
-    pmsg('Loading...');
+    pmsg(T('Loading...'));
     pl.failed = false;
     endHold();
     killEngine(); clearTimers();
@@ -100,7 +101,7 @@
       applyVolume();
       pr = video.play();
       if (pr && pr['catch']) pr['catch'](function (e) {
-        if (gen === pl.gen && e && e.name === 'NotAllowedError') pmsg('Press ' + (P.label.ok || 'OK') + ' to play');
+        if (gen === pl.gen && e && e.name === 'NotAllowedError') pmsg(T('Press ') + (P.label.ok || 'OK') + T(' to play'));
       });
     } catch (e) {
       setTimeout(function () { if (gen === pl.gen) playErr(); }, 0);
@@ -211,33 +212,33 @@
     return !!it && pl.list.length > 1 && (it.t === 'live' || it.t === 'episode');
   }
   function renderCtl() {
-    var it = pl.item, live = it.t === 'live', b = [['back', '&#8249; Back']], h = '', i, off = video.muted || !video.volume;
-    if (multi()) b.push(['prev', live ? 'CH -' : 'Previous']);
-    if (!live) b.push(['play', video.paused ? 'Play' : 'Pause']);
-    if (multi()) b.push(['next', live ? 'CH +' : 'Next']);
-    if (P.hasVolume) b.push(['mute', off ? 'Unmute' : 'Mute']);
+    var it = pl.item, live = it.t === 'live', b = [['back', T('&#8249; Back')]], h = '', i, off = video.muted || !video.volume;
+    if (multi()) b.push(['prev', live ? 'CH -' : T('Previous')]);
+    if (!live) b.push(['play', video.paused ? T('Play') : T('Pause')]);
+    if (multi()) b.push(['next', live ? 'CH +' : T('Next')]);
+    if (P.hasVolume) b.push(['mute', off ? T('Unmute') : T('Mute')]);
     for (i = 0; i < b.length; i++) h += '<span class="cb" data-a="' + b[i][0] + '">' + b[i][1] + '</span>';
     if (P.hasVolume) h += '<span id="vol"><span id="volFill"></span></span>';
     h += '<span class="grow"></span>';
-    b = A.isKid() ? [] : [['fav', '&#9733; ' + (A.isFav(it) ? 'In favorites' : 'Favorite')]];
-    b = b.concat([['audio', 'Audio'], ['subs', 'Subtitles'], ['aspect', 'Picture: ' + ASPECT_NAME[A.settings.aspect]]]);
+    b = A.isKid() ? [] : [['fav', '&#9733; ' + (A.isFav(it) ? T('In favorites') : T('Favorite'))]];
+    b = b.concat([['audio', T('Audio')], ['subs', T('Subtitles')], ['aspect', T('Picture: ') + ASPECT_NAME[A.settings.aspect]]]);
     if (P.hasExternal && !A.isKid()) b.push(['ext', P.externalName]);
-    if (P.hasFullscreen) b.push(['full', 'Full screen']);
-    if (P.hasLock) b.push(['lock', LOCK_SVG + ' Lock']);
+    if (P.hasFullscreen) b.push(['full', T('Full screen')]);
+    if (P.hasLock) b.push(['lock', LOCK_SVG + T(' Lock')]);
     for (i = 0; i < b.length; i++) h += '<span class="cb" data-a="' + b[i][0] + '">' + b[i][1] + '</span>';
     setHtml($('ctl'), h);
     if (P.hasVolume) $('volFill').style.width = (off ? 0 : Math.round(video.volume * 100)) + '%';
   }
   function hintLine(live) {
     var L = P.label, p = [];
-    if (A.isKid()) return (live ? 'Up / Down  change channel' : (L.ok || 'OK') + '  play / pause   ·   Left / Right  30 sec') + '   ·   ' + (L.back || 'Back') + '  my shows';
-    if (live) p.push((L.page ? 'Up / Down' : 'Up / Down or CH +/-') + '  change channel', '0-9  channel number');
-    if (live && L.fav) p.push('Space  pause');
-    else p.push((L.ok || 'OK') + (L.fav ? ' / Space' : '') + '  play / pause', 'Left / Right  30 sec');
-    p.push((L.fav || 'Yellow') + '  favorite', (L.audio || 'Red') + '  audio', (L.subs || 'Green') + '  subtitles');
-    if (P.hasExternal) p.push(L.ext + '  open in ' + P.externalName);
-    p.push((L.back || 'Back') + '  list');
-    if (P.help) p.push('F1  all keys');
+    if (A.isKid()) return (live ? T('Up / Down  change channel') : (L.ok || 'OK') + T('  play / pause   ·   Left / Right  30 sec')) + '   ·   ' + (L.back || 'Back') + T('  my shows');
+    if (live) p.push((L.page ? T('Up / Down') : T('Up / Down or CH +/-')) + T('  change channel'), T('0-9  channel number'));
+    if (live && L.fav) p.push(T('Space  pause'));
+    else p.push((L.ok || 'OK') + (L.fav ? T(' / Space') : '') + T('  play / pause'), T('Left / Right  30 sec'));
+    p.push((L.fav || T('Yellow')) + T('  favorite'), (L.audio || T('Red')) + T('  audio'), (L.subs || T('Green')) + T('  subtitles'));
+    if (P.hasExternal) p.push(L.ext + T('  open in ') + P.externalName);
+    p.push((L.back || 'Back') + T('  list'));
+    if (P.help) p.push(T('F1  all keys'));
     return p.join('   ·   ');
   }
   function updateOsd() {
@@ -250,15 +251,15 @@
     if (live) {
       $('osdSub').textContent = (pl.idx + 1) + ' / ' + pl.list.length;
       e = A.epgNow(A.epgPeek(it));
-      if (e.now) h = '<b>Now</b> ' + esc(e.now.title) + ' <span class="dimtxt">' + A.clock(e.now.s) + ' - ' + A.clock(e.now.e) + '</span>';
-      if (e.next) h += (h ? '<span class="sep"></span>' : '') + '<b>Next</b> ' + esc(e.next.title) + ' <span class="dimtxt">' + A.clock(e.next.s) + '</span>';
+      if (e.now) h = T('<b>Now</b> ') + esc(e.now.title) + ' <span class="dimtxt">' + A.clock(e.now.s) + ' - ' + A.clock(e.now.e) + '</span>';
+      if (e.next) h += (h ? '<span class="sep"></span>' : '') + T('<b>Next</b> ') + esc(e.next.title) + ' <span class="dimtxt">' + A.clock(e.next.s) + '</span>';
       setHtml($('osdEpg'), h);
       show($('bar'), !!e.now);
       A.setCls($('bar'), 'seek', false);
       if (e.now) $('barFill').style.width = Math.max(0, Math.min(100, (Date.now() - e.now.s) / (e.now.e - e.now.s) * 100)) + '%';
     } else {
       d = video.duration; c = video.currentTime || 0;
-      $('osdSub').textContent = A.fmtTime(c) + (d && isFinite(d) ? ' / ' + A.fmtTime(d) : '') + (video.paused ? '   ·   Paused' : '');
+      $('osdSub').textContent = A.fmtTime(c) + (d && isFinite(d) ? ' / ' + A.fmtTime(d) : '') + (video.paused ? T('   ·   Paused') : '');
       setHtml($('osdEpg'), '');
       show($('bar'), !!(d && isFinite(d)));
       A.setCls($('bar'), 'seek', true);
@@ -328,7 +329,7 @@
     if (!P.hasExternal || !it) return;
     try { video.pause(); } catch (e) {}
     P.openExternal(A.remoteUrl(it, it.t === 'live' ? 'ts' : pl.fmt), function (ok) {
-      A.toast(ok ? 'Opened in ' + P.externalName : P.externalName + ' was not found on this device');
+      A.toast(ok ? T('Opened in ') + P.externalName : P.externalName + T(' was not found on this device'));
     });
   }
   function retryNow() { pl.retry = 0; pl.triedAlt = false; pl.played = false; pl.fmt = firstFmt(pl.item); setSrc(); showOsd(); }
@@ -340,7 +341,7 @@
       if (e && e.audio) { l = e.audio(); if (l.length) return { names: l, sel: e.audioSel(), set: e.setAudio }; }
       l = video.audioTracks;
       if (!l || !l.length) return null;
-      for (i = 0; i < l.length; i++) { names.push(l[i].label || l[i].language || ('Track ' + (i + 1))); if (l[i].enabled) sel = i; }
+      for (i = 0; i < l.length; i++) { names.push(l[i].label || l[i].language || (T('Track ') + (i + 1))); if (l[i].enabled) sel = i; }
       return { names: names, sel: sel, set: function (j) { for (var n = 0; n < l.length; n++) l[n].enabled = n === j; } };
     }
     if (e && e.subs) { l = e.subs(); if (l.length) return { names: l, sel: e.subSel(), set: e.setSub }; }
@@ -348,7 +349,7 @@
     for (i = 0; i < (l ? l.length : 0); i++) {
       if (l[i].kind !== 'subtitles' && l[i].kind !== 'captions') continue;
       if (l[i].mode === 'showing') sel = map.length;
-      map.push(l[i]); names.push(l[i].label || l[i].language || ('Subtitle ' + (map.length + 1)));
+      map.push(l[i]); names.push(l[i].label || l[i].language || (T('Subtitle ') + (map.length + 1)));
     }
     if (!map.length) return null;
     return { names: names, sel: sel, set: function (j) { for (var n = 0; n < map.length; n++) map[n].mode = n === j ? 'showing' : 'disabled'; } };
@@ -367,13 +368,13 @@
   function openMenu(kind) {
     var t = tracks(kind), rows = [], i, sel = 0;
     if (!t || (kind === 'audio' && t.names.length < 2)) {
-      A.toast(kind === 'audio' ? 'This stream has no other audio tracks' : 'This stream has no subtitles');
+      A.toast(kind === 'audio' ? T('This stream has no other audio tracks') : T('This stream has no subtitles'));
       return;
     }
-    if (kind === 'subs') rows.push({ n: 'Off', i: -1 });
+    if (kind === 'subs') rows.push({ n: T('Off'), i: -1 });
     for (i = 0; i < t.names.length; i++) rows.push({ n: t.names[i], i: i });
     for (i = 0; i < rows.length; i++) if (rows[i].i === t.sel) sel = i;
-    pl.menu = { title: kind === 'audio' ? 'Audio' : 'Subtitles', rows: rows, sel: sel, cur: t.sel, set: t.set };
+    pl.menu = { title: kind === 'audio' ? T('Audio') : T('Subtitles'), rows: rows, sel: sel, cur: t.sel, set: t.set };
     renderMenu();
   }
   function closeMenu() { if (pl.menu) { pl.menu = null; renderMenu(); } }
@@ -415,12 +416,12 @@
     if (pl.played && pl.retry < 3) {
       pl.retry++;
       killEngine(); clearTimers();
-      pmsg('Reconnecting...');
+      pmsg(T('Reconnecting...'));
       gen = ++pl.gen;
       retryTimer = setTimeout(function () { if (pl.active && pl.item === it && gen === pl.gen) setSrc(); }, 1500 * pl.retry);
       return;
     }
-    fail('This channel is not working right now. Press ' + (P.label.ok || 'OK') + ' to try again.');
+    fail(T('This channel is not working right now. Press ') + (P.label.ok || 'OK') + T(' to try again.'));
   }
 
   video.addEventListener('error', function () { if (!pl.eng) playErr(); });
@@ -441,7 +442,7 @@
   video.addEventListener('waiting', function () {
     var gen = pl.gen;
     if (!pl.active) return;
-    pmsg('Buffering...');
+    pmsg(T('Buffering...'));
     startHold();
     clearTimeout(stallTimer);
     if (pl.item && pl.item.t === 'live') {
@@ -453,7 +454,7 @@
     if (!pl.active || !it || it.t === 'live' || pl.noResume === it) return;
     p = A.user.pos[A.itemKey(it)];
     if (p && p.s > A.RESUME_MIN && (!isFinite(video.duration) || p.s < video.duration - 60)) {
-      try { video.currentTime = p.s; A.toast('Resumed from ' + A.fmtTime(p.s)); } catch (e) {}
+      try { video.currentTime = p.s; A.toast(T('Resumed from ') + A.fmtTime(p.s)); } catch (e) {}
     }
   });
   video.addEventListener('timeupdate', function () {
@@ -485,7 +486,7 @@
     pl.livePaused = true;
     try { video.pause(); } catch (e) {}
     clearTimers();
-    pmsg('Paused  ·  ' + (P.label.fav ? 'Space' : 'Play') + ' to go back to live');
+    pmsg(T('Paused  ·  ') + (P.label.fav ? 'Space' : T('Play')) + T(' to go back to live'));
     showOsd(true);
   }
   A.onKeyPlayer = function (k, e) {

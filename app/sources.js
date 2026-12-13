@@ -1,6 +1,7 @@
 /* Accounts, the Xtream API, list loading with cache, EPG and details. */
 (function () {
   'use strict';
+  var T = window.IPTV.t;
   var A = window.IPTV, PARSE = window.IPTV_PARSE;
   var ACTIONS = {
     live: ['get_live_categories', 'get_live_streams'],
@@ -18,7 +19,7 @@
   A.onRefresh = null;              /* set by views: a list was refreshed in the background */
   var waiters = {}, m3uWait = null, epgCache = {}, infoCache = {}, infoKeys = [];
   /* bumped when parse.js keeps more of a list: an older saved list is shown, then replaced */
-  var LIST_V = 2;
+  var LIST_V = 3;
 
   A.isXtream = function () { return !!A.account && A.account.kind !== 'm3u'; };
   A.loading = function (type) { return !!waiters[type]; };
@@ -41,15 +42,15 @@
       x.open('GET', A.apiUrl(acc, action, extra), true);
       x.timeout = 30000;
       x.onload = function () {
-        if (x.status < 200 || x.status >= 300) return fin('Server replied ' + x.status);
+        if (x.status < 200 || x.status >= 300) return fin(T('Server replied ') + x.status);
         var d;
-        try { d = JSON.parse(x.responseText); } catch (e) { return fin('Unexpected reply from server'); }
+        try { d = JSON.parse(x.responseText); } catch (e) { return fin(T('Unexpected reply from server')); }
         fin(null, d);
       };
-      x.onerror = function () { fin('Cannot reach the server'); };
-      x.ontimeout = function () { fin('Server took too long to reply'); };
+      x.onerror = function () { fin(T('Cannot reach the server')); };
+      x.ontimeout = function () { fin(T('Server took too long to reply')); };
       x.send();
-    } catch (e) { fin('Cannot reach the server'); }
+    } catch (e) { fin(T('Cannot reach the server')); }
   };
 
   /* ---------- download jobs: worker first, main thread as fallback ---------- */
@@ -62,7 +63,7 @@
           var j = jobs[e.data.id];
           if (!j) return;
           delete jobs[e.data.id];
-          j.cb(e.data.err, e.data.d);
+          j.cb(typeof e.data.err === 'string' ? T(e.data.err) : e.data.err, e.data.d);
         };
         worker.onerror = function (e) {
           var old = jobs, k;
@@ -131,7 +132,7 @@
       runJob({ kind: 'xtream', type: type, urls: [A.apiUrl(acc, ACTIONS[type][0]), A.apiUrl(acc, ACTIONS[type][1])] }, cb);
       return;
     }
-    if (acc.file) return cb('This playlist came from a file. Add the file again to update it.');
+    if (acc.file) return cb(T('This playlist came from a file. Add the file again to update it.'));
     /* one playlist holds every type: download it once, share the result */
     if (m3uWait && m3uWait.acc === acc) { m3uWait.cbs.push([type, cb]); return; }
     var w = m3uWait = { acc: acc, cbs: [[type, cb]] };
@@ -149,7 +150,7 @@
 
   A.loadType = function (type, cb) {
     var acc = A.account, gen = A.gen, key;
-    if (!acc) { if (cb) cb('Not logged in'); return; }
+    if (!acc) { if (cb) cb(T('Not logged in')); return; }
     if (A.data[type]) { if (cb) cb(null); return; }
     if (waiters[type]) { if (cb) waiters[type].push(cb); return; }
     waiters[type] = cb ? [cb] : [];
@@ -278,7 +279,16 @@
   /* what the list itself knows about a series: on screen at once, before the details arrive */
   A.listInfo = function (it) {
     if (!it || it.t !== 'series' || !(it.p || it.g || it.y || it.b)) return null;
-    return { plot: it.p || '', year: it.y || '', rating: it.r || '', dur: '', cast: '', genre: it.g || '', director: '', img: A.imgUrl(it.i), back: A.imgUrl(it.b) };
+    return { plot: it.p || '', year: it.y || '', rating: it.r || '', dur: '', cast: '', genre: it.g || '', director: '', img: A.imgUrl(it.i), back: A.imgUrl(it.b), trailer: A.ytId(it.tr) };
+  };
+  /* Trailers are on YouTube: the platform shows them (P.trailer), never for a kid profile */
+  A.canTrailer = function (info) { return !!(A.plat.trailer && info && info.trailer && !A.isKid() && !A.offline); };
+  A.openTrailer = function (info) {
+    var r;
+    if (!A.canTrailer(info)) return;
+    r = A.plat.trailer(info.trailer);
+    A.trailerShown = info.trailer;
+    if (r && r.then) r.then(function (ok) { if (ok === false) A.toast(T('Could not open the trailer')); });
   };
   A.vodInfoPeek = function (it) { return infoCache['v' + it.id] || null; };
   function cleanInfo(o, fallbackImg) {
@@ -287,7 +297,7 @@
     return {
       plot: pick(o, ['plot', 'description']), year: year.slice(0, 4), rating: pick(o, ['rating']),
       dur: dur, cast: pick(o, ['cast', 'actors']), genre: pick(o, ['genre']), director: pick(o, ['director']),
-      img: A.imgUrl(pick(o, ['movie_image', 'cover_big', 'cover'])) || fallbackImg || '', back: backdrop(o)
+      img: A.imgUrl(pick(o, ['movie_image', 'cover_big', 'cover'])) || fallbackImg || '', back: backdrop(o), trailer: A.ytId(pick(o, ['youtube_trailer', 'trailer']))
     };
   }
   A.vodInfo = function (it, cb) {
@@ -330,6 +340,7 @@
       }
       info = cleanInfo(d && d.info, A.imgUrl(it.i));
       if (!info.back) info.back = A.imgUrl(it.b);
+      if (!info.trailer) info.trailer = A.ytId(it.tr);
       cb(null, { info: info, seasons: seasons, episodes: out, thumbs: thumbs });
     });
   };

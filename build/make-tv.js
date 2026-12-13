@@ -13,7 +13,7 @@ const SRC = path.join(ROOT, 'app');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, '..', 'lg-iptv', 'app'));
 const SVC = path.resolve(process.argv[3] || (path.basename(OUT) === 'app' ? path.join(OUT, '..', 'service') : OUT + '-service'));
 
-const SHARED = ['core.js', 'parse.js', 'worker.js', 'sources.js', 'views.js', 'player.js', 'input.js',
+const SHARED = ['lang.js', 'core.js', 'parse.js', 'worker.js', 'sources.js', 'views.js', 'player.js', 'input.js',
   'profiles.js', 'remote.js', 'boot.js', 'style.css'];
 const DROP_TAGS = ['lib/hls.min.js', 'lib/mpegts.js', 'downloads.js'];
 

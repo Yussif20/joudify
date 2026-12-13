@@ -149,3 +149,8 @@ nav button.on { background: var(--grad); color: #fff; font-weight: 600; }
 #addBtn, #swBtn { min-height: 32px; padding: 4px 12px; border-radius: 20px; font-size: 13px; background: var(--card2); color: var(--info); }
 #offline { margin: 10px 12px 0; padding: 12px 14px; border-radius: 16px; background: #3a1730; color: #ffd0dc; font-size: 14px; line-height: 1.45; flex: none; }
 #sheetNote { margin: -6px 4px 14px; line-height: 1.5; white-space: pre-line; }
+
+/* Arabic: the page is right-to-left, but arrows, transport buttons and the seek bar keep
+   their physical sides (left is left). */
+[dir="rtl"] #pad, [dir="rtl"] #nowBtns, [dir="rtl"] #nowSeek, [dir="rtl"] #code { direction: ltr; }
+[dir="rtl"] .cell .rate { left: auto; right: 6px; }

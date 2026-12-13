@@ -1,6 +1,7 @@
 /* Login screen, saved accounts, start-up. */
 (function () {
   'use strict';
+  var T = window.IPTV.t;
   var A = window.IPTV, $ = A.$, show = A.show, P = A.plat, K = A.K, ui = A.ui, V = A.V;
   var L = { type: 'xtream', sel: 1, adding: false, keep: null, busy: false, file: null };
 
@@ -21,27 +22,28 @@
   }
   function renderLogin() {
     var x = L.type === 'xtream', all = document.querySelectorAll('#loginBox .field'), i, f, name, vis;
-    $('fType').textContent = x ? 'Xtream Codes' : 'M3U playlist';
+    $('fType').textContent = x ? 'Xtream Codes' : T('M3U playlist');
     for (i = 0; i < all.length; i++) {
       name = all[i].getAttribute('data-f');
-      vis = name === 'type' || name === 'go' || (name === 'cancel' ? L.adding : name === 'offline' ? !!(L.keep && !L.adding && A.dlHasDone && A.dlHasDone()) : name === 'file' ? (!x && P.canPickFile) :
+      vis = name === 'type' || name === 'go' || name === 'lang' || (name === 'cancel' ? L.adding : name === 'offline' ? !!(L.keep && !L.adding && A.dlHasDone && A.dlHasDone()) : name === 'file' ? (!x && P.canPickFile) :
         (name === 'server' || name === 'user' || name === 'pass') ? x : !x);
       show(all[i], vis);
     }
     $('fPass').type = P.showPassword || L.reveal ? 'text' : 'password';
-    $('fShow').textContent = L.reveal ? 'Hide' : 'Show';
+    $('fShow').textContent = L.reveal ? T('Hide') : T('Show');
     show($('fShow'), !P.showPassword);
     f = fields();
     if (L.sel >= f.length) L.sel = f.length - 1;
     for (i = 0; i < f.length; i++) A.setCls(f[i], 'foc', i === L.sel);
-    document.querySelector('#loginBox [data-f="file"]').textContent = L.file ? 'File: ' + L.file.name : 'Choose a playlist file...';
+    $('fLang').textContent = A.rtl ? 'English' : '\u0627\u0644\u0639\u0631\u0628\u064a\u0629';
+    document.querySelector('#loginBox [data-f="file"]').textContent = L.file ? T('File: ') + L.file.name : T('Choose a playlist file...');
   }
   function loginMsg(t, err) { var m = $('loginMsg'); m.textContent = t; m.className = err ? 'err' : ''; }
   function showLogin(msg, err) {
     ui.screen = 'login';
     show($('main'), false); show($('player'), false); show($('login'), true);
     L.busy = false;
-    loginMsg(msg || (L.adding ? 'Add an account or a playlist' : 'Enter your subscription details'), err);
+    loginMsg(msg || (L.adding ? T('Add an account or a playlist') : T('Enter your subscription details')), err);
     renderLogin();
   }
   A.showLogin = showLogin;
@@ -81,19 +83,19 @@
   function connect(acc, fail) {
     L.busy = true;
     if (acc.kind === 'm3u') {
-      if (acc.file) return activate(acc, 'Playlist: ' + acc.name);
+      if (acc.file) return activate(acc, T('Playlist: ') + acc.name);
       A.parseM3u({ kind: 'm3u', url: acc.url }, function (err, all) {
         if (err) return fail(err);
         A.storeM3u(acc, all);
-        activate(acc, 'Playlist: ' + acc.name);
+        activate(acc, T('Playlist: ') + acc.name);
       });
       return;
     }
     A.api(acc, '', '', function (err, d) {
       var u = d && d.user_info, exp;
-      if (err || !u || String(u.auth) !== '1') return fail(err || 'Wrong username or password, or the subscription has expired');
+      if (err || !u || String(u.auth) !== '1') return fail(err || T('Wrong username or password, or the subscription has expired'));
       exp = parseInt(u.exp_date, 10);
-      activate(acc, 'Account: ' + acc.username + (exp ? '  ·  valid until ' + new Date(exp * 1000).toISOString().slice(0, 10) : ''));
+      activate(acc, T('Account: ') + acc.username + (exp ? T('  ·  valid until ') + new Date(exp * 1000).toISOString().slice(0, 10) : ''));
     });
   }
 
@@ -104,24 +106,24 @@
       server = A.normServer($('fServer').value); user = A.trim($('fUser').value); pass = $('fPass').value;
       /* retry after a failed start: an empty password means "the saved one" */
       if (!pass && L.keep && L.keep.server === server && L.keep.username === user) pass = L.keep.password;
-      if (!server || !user || !pass) { showLogin('Please fill in server, username and password', true); return; }
+      if (!server || !user || !pass) { showLogin(T('Please fill in server, username and password'), true); return; }
       acc = makeXtream(server, user, pass);
     } else {
       url = A.trim($('fUrl').value); name = A.trim($('fName').value);
       if (L.file) {
         acc = { kind: 'm3u', id: 'f' + A.hash(L.file.name + '|' + L.file.text.length + '|' + Date.now()), name: name || L.file.name, file: true };
-        loginMsg('Reading the playlist...'); L.busy = true;
+        loginMsg(T('Reading the playlist...')); L.busy = true;
         A.parseM3u({ kind: 'm3u', text: L.file.text }, function (err, all) {
-          if (err || (!all.live.items.length && !all.vod.items.length)) return showLogin(err || 'No channels were found in this file', true);
+          if (err || (!all.live.items.length && !all.vod.items.length)) return showLogin(err || T('No channels were found in this file'), true);
           A.storeM3u(acc, all);
-          activate(acc, 'Playlist: ' + acc.name);
+          activate(acc, T('Playlist: ') + acc.name);
         });
         return;
       }
-      if (!/^https?:\/\/\S+$/i.test(url)) { showLogin('Enter the playlist address (http://...) or choose a file', true); return; }
+      if (!/^https?:\/\/\S+$/i.test(url)) { showLogin(T('Enter the playlist address (http://...) or choose a file'), true); return; }
       acc = { kind: 'm3u', id: 'm' + A.hash(url), name: name || url.replace(/^https?:\/\//i, '').split(/[/?]/)[0], url: url };
     }
-    loginMsg('Connecting...');
+    loginMsg(T('Connecting...'));
     connect(acc, function (err) { showLogin(err, true); });
   }
 
@@ -131,6 +133,7 @@
     if (name === 'type') { L.type = L.type === 'xtream' ? 'm3u' : 'xtream'; renderLogin(); }
     else if (name === 'go') submitLogin();
     else if (name === 'offline') goOffline(L.keep);
+    else if (name === 'lang') A.setLang(A.rtl ? 'en' : 'ar');
     else if (name === 'cancel') { L.adding = false; show($('login'), false); show($('main'), true); ui.screen = 'main'; V.render(); }
     else if (name === 'file') $('fFile').click();
     else { renderLogin(); f[L.sel].querySelector('input').focus(); }
@@ -164,7 +167,7 @@
     if (!file) return;
     rd = new FileReader();
     rd.onload = function () { L.file = { name: file.name, text: String(rd.result || '') }; $('fUrl').value = ''; renderLogin(); };
-    rd.onerror = function () { showLogin('Could not read this file', true); };
+    rd.onerror = function () { showLogin(T('Could not read this file'), true); };
     rd.readAsText(file);
     this.value = '';
   });
@@ -176,7 +179,7 @@
     if (row.set === 'acc') {
       if (row.acc === acc) return;
       if (L.busy) return;
-      A.toast('Connecting to ' + row.acc.name + '...');
+      A.toast(T('Connecting to ') + row.acc.name + '...');
       connect(row.acc, function (err) { L.busy = false; A.toast(err); });
     } else if (row.set === 'addAcc') {
       L.adding = true; L.sel = 1; L.keep = null;
@@ -192,11 +195,11 @@
       saveAccounts();
       L.adding = false;
       if (A.accounts.length) {
-        A.toast('Removed. Connecting to ' + A.accounts[0].name + '...');
+        A.toast(T('Removed. Connecting to ') + A.accounts[0].name + '...');
         connect(A.accounts[0], function (err) { failedStart(A.accounts[0], err); });
       } else {
         $('fServer').value = acc.server || ''; $('fUser').value = acc.username || ''; $('fPass').value = '';
-        showLogin('Logged out');
+        showLogin(T('Logged out'));
       }
     }
   };
@@ -207,6 +210,8 @@
     show($('login'), false); show($('player'), false); show($('main'), true);
     A.switchTab(0);
     last = A.user.last;
+    /* just reloaded for a language change: back to Settings, and nothing starts by itself */
+    if (first && A.langSwitched) { A.langSwitched = false; for (last = 0; last < A.TABS.length; last++) if (A.TABS[last].id === 'settings') A.switchTab(last); return; }
     if (first && P.quietStart) return;
     if (first && A.resumeOpen()) return;
     if (first && A.settings.autoLast && !A.isKid() && !A.offline && last && last.t === 'live') A.startPlay([last], 0);
@@ -224,7 +229,7 @@
   A.goOnline = function () {
     var acc = A.account;
     A.offline = false;
-    showLogin('Connecting...');
+    showLogin(T('Connecting...'));
     connect(acc, function (err) { failedStart(acc, err); });
   };
 
@@ -235,11 +240,11 @@
     else {
       L.type = 'xtream';
       $('fServer').value = acc.server; $('fUser').value = acc.username; $('fPass').value = '';
-      $('fPass').placeholder = 'saved - leave empty to use it';
+      $('fPass').placeholder = T('saved - leave empty to use it');
     }
     renderLogin();
     for (L.sel = fields().length - 1; L.sel > 0 && fields()[L.sel].getAttribute('data-f') !== 'go'; L.sel--) { /* the Connect button: OK / Enter retries */ }
-    showLogin((err || 'Cannot reach the server') + '. Press ' + (P.label.ok || 'OK') + ' to try again.', true);
+    showLogin((err || T('Cannot reach the server')) + T('. Press ') + (P.label.ok || 'OK') + T(' to try again.'), true);
   }
 
   /* ---------- start ---------- */
@@ -269,7 +274,7 @@
       if (!active && A.accounts.length) active = A.accounts[0];
       if (!active && cfg.server && cfg.username && cfg.password) active = makeXtream(A.normServer(cfg.server), cfg.username, cfg.password);
       if (!active) { showLogin(); return; }
-      showLogin('Connecting...');
+      showLogin(T('Connecting...'));
       connect(active, function (err) { failedStart(active, err); });
     });
   }

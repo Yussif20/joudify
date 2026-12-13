@@ -151,6 +151,21 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
   (thumbnail), `d`, `p` for the list only; `A.itemCopy` drops them. `node tools/probe.js`
   reports what a provider really sends (field fill rates, image sizes) with the login removed;
   it reads the login from the TV's config.js itself: never print that file or the raw answers.
+- Language (`app/lang.js`, loaded first): `A.lang` 'en' / 'ar' in localStorage `iptv.lang`,
+  `A.rtl`, `A.t(text)`. English texts in the code are the keys; **every on-screen text is written
+  as `T('...')`** (`var T = window.IPTV.t` at the top of each file) and needs an entry in the
+  table in lang.js (key = the text without spaces / " · " at its ends). Never wrap an id, a class
+  or anything that is compared. Tables built at load (tabs, labels, help) are why
+  `A.setLang` reloads the page (main.js lets the page reload itself; `A.langSwitched` then
+  skips auto-play and returns to Settings). Texts in index.html are translated by a walk in
+  lang.js. Arabic sets `body.rtl` + `dir=rtl`; the mirror rules are at the end of style.css, and
+  the keydown handler swaps Left / Right outside the player. The player, the PIN keypad and
+  typed addresses stay left-to-right. The phone page has its own table inside remote/remote.js
+  and follows `lang` from `hello` / `state()` (it reloads once when it differs).
+- Trailers: `A.ytId` accepts an id or a YouTube address; `A.canTrailer(info)` / `A.openTrailer`;
+  `P.trailer(id)`: PC = main.js opens youtube.com/watch in a child window with its own storage
+  partition, no popups, navigation limited to YouTube / Google (embeds are refused by YouTube
+  outside a web page, error 152 / 153); TV = luna launch of `youtube.leanback.v4`.
 - Lists: `loadType` reads IndexedDB first, else downloads in the worker; cache is refreshed
   in the background after 12 h. M3U playlists fill all three types from one download.
 - Live playback: tries the saved format (HLS or MPEG-TS). If it never starts, tries the other

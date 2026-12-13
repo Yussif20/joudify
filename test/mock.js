@@ -19,7 +19,7 @@ function lists(user) {
   o.vodCats = [{ category_id: '50', category_name: 'Action' }, { category_id: '51', category_name: 'Drama' }];
   for (i = 1; i <= 30; i++) o.vod.push({ stream_id: 2000 + i, name: 'Movie ' + i, category_id: i % 2 ? '50' : '51', stream_icon: '', rating: '7.' + (i % 10), container_extension: 'webm' });
   o.serCats = [{ category_id: '70', category_name: 'Shows' }];
-  o.series = [{ series_id: 300, name: 'Test Show', category_id: '70', cover: '', plot: 'A show about tests.', genre: 'Comedy', releaseDate: '2020-01-01', rating: '8.1', backdrop_path: ['BACK/img/back300.png'] }];
+  o.series = [{ series_id: 300, name: 'Test Show', category_id: '70', cover: '', plot: 'A show about tests.', genre: 'Comedy', releaseDate: '2020-01-01', rating: '8.1', backdrop_path: ['BACK/img/back300.png'], youtube_trailer: 'https://www.youtube.com/watch?v=abcDEF_1234' }];
   return o;
 }
 var PASS = { user: 'p@ss/1', user2: 'pass2' };
@@ -55,7 +55,7 @@ function handle(req, res) {
       }
     };
     else if (a === 'get_vod_info') out = {
-      info: { plot: 'Plot of movie ' + u.query.vod_id, releasedate: '2021-05-04', rating: '7.5', duration: '01:32:00', cast: 'Ann, Bob', genre: 'Action', director: 'Cy', backdrop_path: ['http://' + req.headers.host + '/img/back' + u.query.vod_id + '.png'] },
+      info: { plot: 'Plot of movie ' + u.query.vod_id, releasedate: '2021-05-04', rating: '7.5', duration: '01:32:00', cast: 'Ann, Bob', genre: 'Action', director: 'Cy', youtube_trailer: +u.query.vod_id % 2 ? 'Dn-rdKa2QYc' : '', backdrop_path: ['http://' + req.headers.host + '/img/back' + u.query.vod_id + '.png'] },
       movie_data: { stream_id: +u.query.vod_id, container_extension: 'webm' }
     };
     else if (a === 'get_short_epg') {

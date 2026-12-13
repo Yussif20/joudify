@@ -2,26 +2,27 @@
    Plain ES5 on purpose so the same files also run on older webOS versions. */
 (function () {
   'use strict';
+  var T = window.IPTV.t;
   var A = window.IPTV = window.IPTV || {};
 
   A.K = {
     LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 461, ESC: 27,
     RED: 403, GREEN: 404, YELLOW: 405, BLUE: 406,
     PLAY: 415, PAUSE: 19, STOP: 413, FF: 417, RW: 412, CHUP: 33, CHDN: 34, HOME: 36, END: 35,
-    MUTE: 1001, VOLUP: 1002, VOLDN: 1003, ASPECT: 1004, EXT: 1005, LOCK: 1006, INFO: 1010, KID: 1007, PROF: 1008, DL: 1009, DEL: 46
+    MUTE: 1001, VOLUP: 1002, VOLDN: 1003, ASPECT: 1004, EXT: 1005, LOCK: 1006, INFO: 1010, KID: 1007, PROF: 1008, DL: 1009, TRAILER: 1011, DEL: 46
   };
   /* every section that exists; A.TABS holds the ones the current profile sees (A.setTabs) */
   A.ALL_TABS = [
-    { id: 'live', name: 'Live TV' },
-    { id: 'vod', name: 'Movies' },
-    { id: 'series', name: 'Series' },
-    { id: 'fav', name: 'Favorites' },
-    { id: 'search', name: 'Search' },
-    { id: 'dl', name: 'Downloads' },
-    { id: 'settings', name: 'Settings' },
-    { id: 'kshows', name: 'My shows' },
-    { id: 'kcont', name: 'Continue watching' },
-    { id: 'kswitch', name: 'Switch profile' }
+    { id: 'live', name: T('Live TV') },
+    { id: 'vod', name: T('Movies') },
+    { id: 'series', name: T('Series') },
+    { id: 'fav', name: T('Favorites') },
+    { id: 'search', name: T('Search') },
+    { id: 'dl', name: T('Downloads') },
+    { id: 'settings', name: T('Settings') },
+    { id: 'kshows', name: T('My shows') },
+    { id: 'kcont', name: T('Continue watching') },
+    { id: 'kswitch', name: T('Switch profile') }
   ];
   A.TABS = [];
   A.offline = false;   /* started without a connection: downloads only */
@@ -39,6 +40,14 @@
   A.toArr = window.IPTV_PARSE.toArr;
   A.trim = window.IPTV_PARSE.trim;
   A.hash = window.IPTV_PARSE.hash;
+  /* a YouTube video id, from a bare id or from an address; '' when it is neither */
+  A.ytId = function (v) {
+    var m;
+    v = A.trim(String(v == null ? '' : v));
+    if (/^[A-Za-z0-9_-]{11}$/.test(v)) return v;
+    m = /(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/.exec(v);
+    return m ? m[1] : '';
+  };
   A.imgUrl = function (u) { return /^(https?:\/\/|data:image\/)/i.test(u || '') ? u : ''; };
   A.fmtTime = function (s) {
     s = Math.max(0, Math.floor(s || 0));
@@ -68,7 +77,7 @@
     },
     set: function (k, v) {
       try { localStorage.setItem('iptv.' + k, JSON.stringify(v)); }
-      catch (e) { if (!warnedFull) { warnedFull = true; A.toast('Could not save: storage on this device is full'); } }
+      catch (e) { if (!warnedFull) { warnedFull = true; A.toast(T('Could not save: storage on this device is full')); } }
     },
     del: function (k) { try { localStorage.removeItem('iptv.' + k); } catch (e) {} }
   };
@@ -154,7 +163,7 @@
   A.profiles = (function () {
     var p = A.store.get('profiles', null);
     if (p && p.list instanceof Array && p.list.length && p.list[0] && p.list[0].id === 'p0') return p;
-    return { list: [{ id: 'p0', name: 'Me', kid: false, limit: 0 }], startIn: '' };
+    return { list: [{ id: 'p0', name: T('Me'), kid: false, limit: 0 }], startIn: '' };
   })();
   A.profile = A.profiles.list[0];
   A.saveProfiles = function () { A.store.set('profiles', A.profiles); };

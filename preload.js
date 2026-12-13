@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('pcBridge', {
   vaultGet: () => ipcRenderer.invoke('vault-get'),
   vaultSet: (str) => ipcRenderer.invoke('vault-set', str),
   toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
+  trailer: (id) => ipcRenderer.invoke('trailer', id),
   dl: {
     list: () => ipcRenderer.invoke('dl-list'),
     start: (o) => ipcRenderer.invoke('dl-start', o),

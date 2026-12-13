@@ -3,9 +3,72 @@
    It never gets a stream address or a login, only names, pictures and item keys. */
 (function () {
   'use strict';
+  /* ---------- language ----------
+     Arabic or English. The page follows the language of the app it controls (hello / state
+     carry it); until it knows, the phone's own language. A change reloads the page once. */
+  var LKEY = 'joudify.remote.lang', LANG = null;
+  try { LANG = window.localStorage.getItem(LKEY); } catch (e) {}
+  if (LANG !== 'ar' && LANG !== 'en') LANG = /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en';
+  var AR = {
+    'Remote': 'التحكم', 'Live': 'مباشر', 'Movies': 'أفلام', 'Series': 'مسلسلات', 'Favs': 'المفضلة', 'Recent': 'الأخيرة', 'My shows': 'برامجي',
+    'The code has 6 digits': 'الرمز مكوّن من 6 أرقام', 'Wrong code': 'رمز خاطئ', 'Cannot reach the': 'تعذر الوصول إلى', '. Is Joudify open?': '. هل Joudify مفتوح؟',
+    'This phone was disconnected. Type the new code.': 'تم فصل هذا الهاتف. اكتب الرمز الجديد.', 'Connected': 'متصل', 'Not connected': 'غير متصل',
+    'Could not play': 'تعذر التشغيل', 'Starting...': 'جارٍ البدء...', 'Paused': 'متوقف مؤقتاً', 'Playing': 'يعمل الآن',
+    'Previous channel': 'القناة السابقة', 'Back 30 seconds': 'رجوع 30 ثانية', 'Next channel': 'القناة التالية', 'Forward 30 seconds': 'تقديم 30 ثانية',
+    'PIN: move with the arrows, OK on each digit': 'الرمز: تحرك بالأسهم واضغط OK على كل رقم', 'Sign in on the': 'سجّل الدخول على',
+    'Who is watching? Choose with the arrows and OK': 'من يشاهد؟ اختر بالأسهم ثم OK', 'Screen time is over for today': 'انتهى وقت المشاهدة لليوم',
+    'Now playing': 'يعمل الآن', 'Unmute': 'تشغيل الصوت', 'Mute (': 'كتم (', 'Mute': 'كتم', 'Switch account (now: Account': 'تبديل الحساب (الحالي: الحساب',
+    'Type on the': 'اكتب على', 'Type on the PC': 'اكتب على PC', 'Loading...': 'جارٍ التحميل...', 'Nothing found': 'لا توجد نتائج', 'Nothing here yet': 'لا يوجد شيء هنا بعد',
+    'Live TV': 'البث المباشر', 'Movie': 'فيلم', 'Episode': 'حلقة', 'Watched to': 'شوهد حتى', 'Favorite': 'مفضلة', 'Playing on the': 'يعمل الآن على',
+    'Cancel': 'إلغاء', 'Close': 'إغلاق', 'Resume from': 'متابعة من', 'Play from the start': 'تشغيل من البداية', 'Play on the': 'تشغيل على',
+    'Remove from favorites': 'إزالة من المفضلة', 'Add to favorites': 'إضافة إلى المفضلة', 'Season': 'الموسم', 'No episodes': 'لا توجد حلقات',
+    'Install the Joudify Remote app': 'تثبيت تطبيق Joudify Remote', 'Download the app': 'تنزيل التطبيق', 'The app opens even when the': 'التطبيق يفتح حتى لو كان',
+    ' is off and finds it by itself.\n\n1. Tap Download, then open the downloaded file.\n2. Android asks to allow installing from this browser: allow it once.\n3. Tap Install, then open Joudify Remote.': ' مطفأً ويعثر عليه بنفسه.\n\n1. اضغط «تنزيل» ثم افتح الملف الذي تم تنزيله.\n2. سيطلب أندرويد السماح بالتثبيت من هذا المتصفح: اسمح مرة واحدة.\n3. اضغط «تثبيت» ثم افتح Joudify Remote.',
+    'Put Joudify Remote on the home screen': 'ضع Joudify Remote على الشاشة الرئيسية',
+    '1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nIt then opens from its own icon, like an app.': '1. افتح هذه الصفحة في Safari.\n2. اضغط زر المشاركة.\n3. اضغط «إضافة إلى الشاشة الرئيسية».\n\nبعدها يفتح من أيقونته مثل أي تطبيق.',
+    '1. Tap the \u22EE menu of the browser (top right).\n2. Tap "Add to Home screen" (or "Install app").\n3. Tap Add.\n\nIt then opens from its own icon, like an app, and connects by itself.': '1. اضغط قائمة \u22EE في المتصفح (أعلى اليمين).\n2. اضغط «إضافة إلى الشاشة الرئيسية» (أو «تثبيت التطبيق»).\n3. اضغط «إضافة».\n\nبعدها يفتح من أيقونته مثل أي تطبيق ويتصل بنفسه.',
+    'Switch account': 'تبديل الحساب', 'Switching to': 'جارٍ التبديل إلى', 'Numbered as in Settings > Accounts and playlists on the': 'الترقيم كما في الإعدادات > الحسابات والقوائم على',
+    /* index.html */
+    'Type the 6-digit code shown on the': 'اكتب الرمز المكوّن من 6 أرقام الظاهر على', '(Settings > Connect a phone).': '(الإعدادات > ربط هاتف).',
+    'Connect': 'اتصال', 'Connecting': 'جارٍ الاتصال', 'Install': 'تثبيت', 'Switch': 'تبديل', 'Looking for Joudify on the': 'جارٍ البحث عن Joudify على',
+    'Turn the': 'شغّل', 'on and open Joudify. This page connects by itself.': 'وافتح Joudify. هذه الصفحة تتصل بنفسها.', 'Back': 'رجوع',
+    'Page \u25b2': 'صفحة \u25b2', 'Page \u25bc': 'صفحة \u25bc', 'Send': 'إرسال', 'Vol \u2212': 'الصوت \u2212', 'Vol +': 'الصوت +', 'Search': 'بحث',
+    'Category': 'التصنيف', 'Down': 'أسفل', 'Forward': 'تقديم', 'Left': 'يسار', 'Pairing code': 'رمز الربط', 'Play or pause': 'تشغيل أو إيقاف',
+    'Position': 'الموضع', 'Right': 'يمين', 'Stop': 'إيقاف', 'Up': 'أعلى', 'Volume down': 'خفض الصوت', 'Volume up': 'رفع الصوت'
+  };
+  function T(s) {
+    var m, v;
+    if (LANG !== 'ar' || typeof s !== 'string' || !s) return s;
+    v = AR[s];
+    if (v != null) return v;
+    m = /^([\s\u00b7]*)([\s\S]*?)([\s\u00b7]*)$/.exec(s);
+    v = AR[m[2]];
+    return v == null ? s : m[1] + v + m[3];
+  }
+  function useLang(l) {
+    if ((l !== 'ar' && l !== 'en') || l === LANG) return;
+    try { window.localStorage.setItem(LKEY, l); } catch (e) { return; }   /* cannot remember it: do not loop */
+    location.reload();
+  }
+  (function () {
+    function walk(el) {
+      var n, i, a = ['placeholder', 'title', 'aria-label'];
+      for (n = el.firstChild; n; n = n.nextSibling) {
+        if (n.nodeType === 3) n.nodeValue = T(n.nodeValue);
+        else if (n.nodeType === 1 && n.tagName !== 'SCRIPT') {
+          for (i = 0; i < a.length; i++) if (n.getAttribute(a[i])) n.setAttribute(a[i], T(n.getAttribute(a[i])));
+          walk(n);
+        }
+      }
+    }
+    document.documentElement.lang = LANG;
+    if (LANG !== 'ar') return;
+    document.documentElement.dir = 'rtl';
+    walk(document.body);
+  })();
   var $ = function (id) { return document.getElementById(id); };
   var KEY = 'joudify.remote.token';
-  var LABELS = { remote: 'Remote', live: 'Live', vod: 'Movies', series: 'Series', fav: 'Favs', recent: 'Recent', kid: 'My shows' };
+  var LABELS = { remote: T('Remote'), live: T('Live'), vod: T('Movies'), series: T('Series'), fav: T('Favs'), recent: T('Recent'), kid: T('My shows') };
   var PAGE = 60;
 
   var token = '', es = null, state = null, connected = false;
@@ -67,38 +130,38 @@
   }
   function pair() {
     var code = $('code').value.replace(/\D/g, '');
-    if (code.length !== 6) { $('pairMsg').textContent = 'The code has 6 digits'; return; }
+    if (code.length !== 6) { $('pairMsg').textContent = T('The code has 6 digits'); return; }
     $('pairMsg').textContent = '';
     fetch('/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) })
       .then(function (r) { return r.json(); })
       .then(function (r) {
-        if (!r.token) { $('pairMsg').textContent = r.error || 'Wrong code'; return; }
+        if (!r.token) { $('pairMsg').textContent = r.error || T('Wrong code'); return; }
         token = r.token;
         try { localStorage.setItem(KEY, token); } catch (e) {}
         if (APP) APP.paired(token);
         $('code').value = '';
         start();
       })
-      .catch(function () { $('pairMsg').textContent = 'Cannot reach the ' + DEV + '. Is Joudify open?'; });
+      .catch(function () { $('pairMsg').textContent = T('Cannot reach the ') + DEV + T('. Is Joudify open?'); });
   }
 
   /* ---------- talking to the PC ---------- */
   function rpc(m, p) {
     return fetch('/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': token }, body: JSON.stringify({ m: m, p: p || {} }) })
       .then(function (r) {
-        if (r.status === 401) { unpair('This phone was disconnected. Type the new code.'); throw new Error('unpaired'); }
+        if (r.status === 401) { unpair(T('This phone was disconnected. Type the new code.')); throw new Error('unpaired'); }
         return r.json();
       });
   }
   /* a command whose only answer is "ok" or an error to show */
   function cmd(m, p) {
     return rpc(m, p).then(function (r) { if (r && r.error) toast(r.error); return r; })
-      .catch(function (e) { if (e.message !== 'unpaired') toast('Cannot reach the ' + DEV); return { error: 1 }; });
+      .catch(function (e) { if (e.message !== 'unpaired') toast(T('Cannot reach the ') + DEV); return { error: 1 }; });
   }
   function setStatus() {
     var s = $('status');
     s.className = 'status ' + (connected ? 'on' : 'off');
-    s.textContent = connected ? (state && state.profile ? state.profile : 'Connected') : 'Not connected';
+    s.textContent = connected ? (state && state.profile ? state.profile : T('Connected')) : T('Not connected');
     show($('offline'), !connected);
   }
   function listen() {
@@ -123,6 +186,7 @@
     show($('pair'), false); show($('app'), true);
     listen();
     rpc('hello').then(function (r) {
+      if (r && r.lang) useLang(r.lang);
       if (!state && r && r.types) { state = { types: r.types, kid: r.kid ? 1 : 0, profile: r.profile, screen: '' }; draw(); }
     }).catch(function () {});
   }
@@ -146,15 +210,15 @@
     show($('now'), !!n);
     if (!n) return;
     $('nowTitle').textContent = n.n;
-    sub = n.failed ? 'Could not play' : !n.started ? 'Starting...' : n.paused ? 'Paused' : n.live ? 'Live' : 'Playing';
+    sub = n.failed ? T('Could not play') : !n.started ? T('Starting...') : n.paused ? T('Paused') : n.live ? T('Live') : T('Playing');
     if (n.st) sub = n.st + '  ·  ' + sub;
     $('nowSub').textContent = sub;
     bg($('nowImg'), n.i);
     $('bPlay').textContent = n.paused ? '▶' : '❚❚';
     $('bPrev').textContent = n.live ? 'CH−' : '−30';
     $('bNext').textContent = n.live ? 'CH+' : '+30';
-    $('bPrev').setAttribute('aria-label', n.live ? 'Previous channel' : 'Back 30 seconds');
-    $('bNext').setAttribute('aria-label', n.live ? 'Next channel' : 'Forward 30 seconds');
+    $('bPrev').setAttribute('aria-label', n.live ? T('Previous channel') : T('Back 30 seconds'));
+    $('bNext').setAttribute('aria-label', n.live ? T('Next channel') : T('Forward 30 seconds'));
     show($('nowSeek'), !n.live && n.dur > 0);
     if (!n.live && n.dur > 0 && !seeking) {
       $('seek').value = Math.round(n.pos / n.dur * 1000);
@@ -163,25 +227,26 @@
   }
   function drawRemote() {
     var s = state || {}, hint = '', inp = s.input, box = $('typeIn');
-    if (s.pin) hint = 'PIN: move with the arrows, OK on each digit';
-    else if (s.screen === 'login') hint = 'Sign in on the ' + DEV;
-    else if (s.screen === 'profiles') hint = 'Who is watching? Choose with the arrows and OK';
-    else if (s.screen === 'timeup') hint = 'Screen time is over for today';
-    else if (s.screen === 'player') hint = 'Now playing';
+    if (s.pin) hint = T('PIN: move with the arrows, OK on each digit');
+    else if (s.screen === 'login') hint = T('Sign in on the ') + DEV;
+    else if (s.screen === 'profiles') hint = T('Who is watching? Choose with the arrows and OK');
+    else if (s.screen === 'timeup') hint = T('Screen time is over for today');
+    else if (s.screen === 'player') hint = T('Now playing');
     else if (s.tab) hint = s.tab;
     $('hint').textContent = hint;
     show($('volRow'), s.vol != null);
-    if (s.vol != null) $('bMute').textContent = s.muted ? 'Unmute' : 'Mute (' + s.vol + '%)';
+    if (s.vol != null) $('bMute').textContent = s.muted ? T('Unmute') : T('Mute (') + s.vol + '%)';
     show($('accBtn'), s.accs > 1 && s.screen !== 'login');
-    if (s.accs > 1) $('accBtn').textContent = 'Switch account (now: Account ' + (s.acc + 1) + ')';
+    if (s.accs > 1) $('accBtn').textContent = T('Switch account (now: Account ') + (s.acc + 1) + ')';
     show($('typeForm'), !!inp);
     if (inp) {
-      $('typeLabel').textContent = 'Type on the ' + DEV + (inp.ph ? ': ' + inp.ph : '');
+      $('typeLabel').textContent = T('Type on the ') + DEV + (inp.ph ? ': ' + inp.ph : '');
       box.type = inp.secret ? 'password' : 'text';
       if (document.activeElement !== box && !inp.secret) box.value = inp.v;
     }
   }
   function draw() {
+    if (state && state.lang) useLang(state.lang);
     setStatus(); drawNav(); drawNow(); drawRemote(); markCurrent();
     /* another account or profile on the device: the lists on the phone are no longer its lists */
     if (state && lastGen !== null && state.gen !== lastGen && state.screen === 'main' && view !== 'remote') openList(view);
@@ -222,7 +287,7 @@
     if (fresh) { list.items = []; list.done = false; list.sig = ''; list.loading = false; $('items').textContent = ''; document.querySelector('main').scrollTop = 0; }
     if (list.loading || list.done) return;
     list.loading = true; req = ++list.req; off = list.items.length;
-    $('more').textContent = 'Loading...';
+    $('more').textContent = T('Loading...');
     rpc('list', { type: list.type, cat: list.cat, q: list.q, offset: off, limit: PAGE }).then(function (r) {
       if (req !== list.req) return;
       list.loading = false;
@@ -235,18 +300,18 @@
       list.done = list.items.length >= r.total || !r.items.length;
       $('count').textContent = r.total + (r.total === 1 ? ' item' : ' items');
       $('more').textContent = '';
-      if (!r.total) $('items').appendChild(el('div', 'empty', list.q ? 'Nothing found' : 'Nothing here yet'));
+      if (!r.total) $('items').appendChild(el('div', 'empty', list.q ? T('Nothing found') : T('Nothing here yet')));
       markCurrent();
       if (!list.done && nearEnd()) load(false);
     }).catch(function (e) {
       if (req !== list.req) return;
       list.loading = false;
-      $('more').textContent = e.message === 'unpaired' ? '' : 'Cannot reach the ' + DEV;
+      $('more').textContent = e.message === 'unpaired' ? '' : T('Cannot reach the ') + DEV;
     });
   }
   function nearEnd() { var m = document.querySelector('main'); return m.scrollHeight - m.scrollTop - m.clientHeight < 600; }
 
-  var TYPE_NAME = { live: 'Live TV', vod: 'Movie', series: 'Series', episode: 'Episode' };
+  var TYPE_NAME = { live: T('Live TV'), vod: T('Movie'), series: T('Series'), episode: T('Episode') };
   function row(it, idx, from) {
     var r = el('div', 'row'), logo = el('div', 'logo'), txt = el('div', 'nm'), star;
     r.setAttribute('data-k', it.k); r.setAttribute('data-idx', idx); r.setAttribute('role', 'button'); r.tabIndex = 0;
@@ -257,11 +322,11 @@
       txt.appendChild(el('div', '', it.n));
       txt.appendChild(el('div', 'sub', (it.st ? it.st + '  ·  ' : '') + (TYPE_NAME[it.t] || '')));
     }
-    if (from === eps && it.p) { txt.textContent = ''; txt.appendChild(el('div', '', it.n)); txt.appendChild(el('div', 'sub', 'Watched to ' + clock(it.p))); }
+    if (from === eps && it.p) { txt.textContent = ''; txt.appendChild(el('div', '', it.n)); txt.appendChild(el('div', 'sub', T('Watched to ') + clock(it.p))); }
     r.appendChild(logo); r.appendChild(txt);
     if (from === list && it.t !== 'episode' && !(state && state.kid)) {
       star = el('button', 'star' + (it.f ? ' on' : ''), '★');
-      star.setAttribute('aria-label', 'Favorite');
+      star.setAttribute('aria-label', T('Favorite'));
       r.appendChild(star);
     }
     if (from === eps) r.removeChild(logo);
@@ -287,7 +352,7 @@
     var it = from.items[idx];
     buzz();
     cmd('play', { sig: from.sig, idx: idx, k: it.k, fromStart: !!fromStart }).then(function (r) {
-      if (r && r.ok) toast('Playing on the ' + DEV + ': ' + it.n);
+      if (r && r.ok) toast(T('Playing on the ') + DEV + ': ' + it.n);
     });
   }
   function toggleFav(idx, node) {
@@ -308,7 +373,7 @@
       btn.addEventListener('click', function () { show($('sheet'), false); b[1](); });
       box.appendChild(btn);
     });
-    box.appendChild(el('button', '', buttons.length ? 'Cancel' : 'Close')).addEventListener('click', function () { show($('sheet'), false); });
+    box.appendChild(el('button', '', buttons.length ? T('Cancel') : T('Close'))).addEventListener('click', function () { show($('sheet'), false); });
     show($('sheet'), true);
   }
   function openItem(idx) {
@@ -316,28 +381,28 @@
     if (!it) return;
     if (it.t === 'series') return openSeries(idx);
     if (it.t === 'live') return play(list, idx);
-    if (it.p) { btns.push(['Resume from ' + clock(it.p), function () { play(list, idx); }]); btns.push(['Play from the start', function () { play(list, idx, true); }]); }
-    else btns.push(['Play on the ' + DEV, function () { play(list, idx); }]);
-    if (!(state && state.kid) && isGrid()) btns.push([it.f ? 'Remove from favorites' : 'Add to favorites', function () { toggleFav(idx); }]);
+    if (it.p) { btns.push([T('Resume from ') + clock(it.p), function () { play(list, idx); }]); btns.push([T('Play from the start'), function () { play(list, idx, true); }]); }
+    else btns.push([T('Play on the ') + DEV, function () { play(list, idx); }]);
+    if (!(state && state.kid) && isGrid()) btns.push([it.f ? T('Remove from favorites') : T('Add to favorites'), function () { toggleFav(idx); }]);
     sheet(it.n, btns);
   }
   function openSeries(idx) {
     var it = list.items[idx];
     $('epsTitle').textContent = it.n; $('seasons').textContent = ''; $('epsList').textContent = '';
-    $('epsList').appendChild(el('div', 'empty', 'Loading...'));
+    $('epsList').appendChild(el('div', 'empty', T('Loading...')));
     show($('eps'), true);
     rpc('episodes', { sig: list.sig, idx: idx, k: it.k }).then(function (r) {
       if (r.error) { $('epsList').textContent = ''; $('epsList').appendChild(el('div', 'empty', r.error)); return; }
       eps.sig = r.sig; eps.items = r.items; eps.seasons = r.seasons || [];
       eps.season = eps.seasons.length ? String(eps.seasons[0]) : '';
       eps.seasons.forEach(function (s) {
-        var b = el('button', '', 'Season ' + s);
+        var b = el('button', '', T('Season ') + s);
         b.setAttribute('data-season', s);
         $('seasons').appendChild(b);
       });
       show($('seasons'), eps.seasons.length > 1);
       drawEps();
-    }).catch(function () { $('epsList').textContent = ''; $('epsList').appendChild(el('div', 'empty', 'Cannot reach the ' + DEV)); });
+    }).catch(function () { $('epsList').textContent = ''; $('epsList').appendChild(el('div', 'empty', T('Cannot reach the ') + DEV)); });
   }
   function drawEps() {
     var box = $('epsList'), n = 0;
@@ -347,7 +412,7 @@
       if (eps.season && String(it.se) !== eps.season) return;
       box.appendChild(row(it, i, eps)); n++;
     });
-    if (!n) box.appendChild(el('div', 'empty', 'No episodes'));
+    if (!n) box.appendChild(el('div', 'empty', T('No episodes')));
     markCurrent();
   }
 
@@ -437,7 +502,7 @@
     var node = hit(e, '[data-idx]'), idx, it;
     if (!node) return;
     idx = +node.getAttribute('data-idx'); it = eps.items[idx];
-    if (it.p) sheet(it.n, [['Resume from ' + clock(it.p), function () { play(eps, idx); }], ['Play from the start', function () { play(eps, idx, true); }]]);
+    if (it.p) sheet(it.n, [[T('Resume from ') + clock(it.p), function () { play(eps, idx); }], [T('Play from the start'), function () { play(eps, idx, true); }]]);
     else play(eps, idx);
   });
   $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) show($('sheet'), false); });
@@ -474,26 +539,26 @@
   $('addBtn').addEventListener('click', function () {
     var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
     if (hasApk) {
-      sheet('Install the Joudify Remote app', [['Download the app', function () { location.href = '/joudify-remote.apk'; }]],
-        'The app opens even when the ' + DEV + ' is off and finds it by itself.\n\n1. Tap Download, then open the downloaded file.\n2. Android asks to allow installing from this browser: allow it once.\n3. Tap Install, then open Joudify Remote.');
+      sheet(T('Install the Joudify Remote app'), [[T('Download the app'), function () { location.href = '/joudify-remote.apk'; }]],
+        T('The app opens even when the ') + DEV + T(' is off and finds it by itself.\n\n1. Tap Download, then open the downloaded file.\n2. Android asks to allow installing from this browser: allow it once.\n3. Tap Install, then open Joudify Remote.'));
       return;
     }
-    sheet('Put Joudify Remote on the home screen', [], ios
-      ? '1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nIt then opens from its own icon, like an app.'
-      : '1. Tap the \u22EE menu of the browser (top right).\n2. Tap "Add to Home screen" (or "Install app").\n3. Tap Add.\n\nIt then opens from its own icon, like an app, and connects by itself.');
+    sheet(T('Put Joudify Remote on the home screen'), [], ios
+      ? T('1. Open this page in Safari.\n2. Tap the Share button.\n3. Tap "Add to Home Screen".\n\nIt then opens from its own icon, like an app.')
+      : T('1. Tap the \u22EE menu of the browser (top right).\n2. Tap "Add to Home screen" (or "Install app").\n3. Tap Add.\n\nIt then opens from its own icon, like an app, and connects by itself.'));
   });
 
   /* accounts: the phone sees them by number only, never their names (those hold the login) */
   $('accBtn').addEventListener('click', function () {
     rpc('accounts').then(function (r) {
-      if (!r || !r.accounts) { toast((r && r.error) || 'Cannot reach the ' + DEV); return; }
-      sheet('Switch account', r.accounts.filter(function (a) { return !a.on; }).map(function (a) {
+      if (!r || !r.accounts) { toast((r && r.error) || T('Cannot reach the ') + DEV); return; }
+      sheet(T('Switch account'), r.accounts.filter(function (a) { return !a.on; }).map(function (a) {
         var idx = r.accounts.indexOf(a);
         return [a.n, function () {
-          cmd('account', { idx: idx, total: r.accounts.length }).then(function (x) { if (x && x.ok) toast('Switching to ' + a.n + '...'); });
+          cmd('account', { idx: idx, total: r.accounts.length }).then(function (x) { if (x && x.ok) toast(T('Switching to ') + a.n + '...'); });
         }];
-      }), 'Numbered as in Settings > Accounts and playlists on the ' + DEV + '.');
-    }).catch(function (e) { if (e.message !== 'unpaired') toast('Cannot reach the ' + DEV); });
+      }), T('Numbered as in Settings > Accounts and playlists on the ') + DEV + '.');
+    }).catch(function (e) { if (e.message !== 'unpaired') toast(T('Cannot reach the ') + DEV); });
   });
 
   /* inside the Android app: "Switch" looks for another Joudify (the PC and the TV can both have one) */

@@ -1,6 +1,7 @@
 /* Profiles: roles, PINs, the kid profile's allow list, screen time, the profile screen. */
 (function () {
   'use strict';
+  var T = window.IPTV.t;
   var A = window.IPTV, $ = A.$, esc = A.esc, show = A.show, K = A.K, ui = A.ui, V = A.V;
   var TYPES = ['live', 'vod', 'series'];
   var LIMITS = [0, 30, 60, 90, 120, 180];
@@ -36,14 +37,14 @@
     if (target.cat) {
       had = !!a.cats[target.type][target.cat];
       if (had) delete a.cats[target.type][target.cat]; else a.cats[target.type][target.cat] = 1;
-      A.toast(had ? 'Category removed from ' + p.name + "'s profile" : 'Whole category added to ' + p.name + "'s profile");
+      A.toast(had ? T('Category removed from ') + p.name + T("'s profile") : T('Whole category added to ') + p.name + T("'s profile"));
     } else {
       f = A.favTarget(target);
       if (!f) return;
       k = A.itemKey(f);
       for (i = a.items.length - 1; i >= 0; i--) if (A.itemKey(a.items[i]) === k) { a.items.splice(i, 1); had = true; }
       if (!had) { f = A.itemCopy(f); if (target.r) f.r = target.r; a.items.push(f); }
-      A.toast(had ? 'Removed from ' + p.name + "'s profile" : 'Added to ' + p.name + "'s profile");
+      A.toast(had ? T('Removed from ') + p.name + T("'s profile") : T('Added to ') + p.name + T("'s profile"));
     }
     A.store.set(allowKey(p), a);
     reindex();
@@ -54,15 +55,15 @@
   A.toggleKid = function (target) {
     var k = A.kids(), rows = [], i;
     if (!A.canManage() || !target || target.set || target.act) return;
-    if (!k.length) { A.toast('Create a kid profile first: Settings > Profiles'); return; }
-    if (target.t === 'episode' && !target.sr) { A.toast('Open the series from the Series section to add it'); return; }
+    if (!k.length) { A.toast(T('Create a kid profile first: Settings > Profiles')); return; }
+    if (target.t === 'episode' && !target.sr) { A.toast(T('Open the series from the Series section to add it')); return; }
     if (k.length === 1) { toggleFor(k[0], target); return; }
     for (i = 0; i < k.length; i++) rows.push(k[i].name);
-    A.pick('Whose profile?', rows, function (n) { toggleFor(k[n], target); });
+    A.pick(T('Whose profile?'), rows, function (n) { toggleFor(k[n], target); });
   };
   A.kidLabel = function (it) {
-    var k = A.kids(), who = k.length === 1 ? k[0].name + "'s profile" : 'a kid profile';
-    return (A.kidMarked(it) ? 'Remove from ' : 'Add to ') + who;
+    var k = A.kids(), who = k.length === 1 ? k[0].name + T("'s profile") : T('a kid profile');
+    return (A.kidMarked(it) ? T('Remove from ') : T('Add to ')) + who;
   };
 
   /* her list: picked items first, then everything in the allowed categories */
@@ -173,13 +174,13 @@
     $('pinTitle').textContent = pp.title;
     for (i = 0; i < 4; i++) h += '<span class="pdot' + (i < pp.buf.length ? ' on' : '') + '"></span>';
     A.setHtml($('pinDots'), h);
-    $('pinMsg').textContent = left > 0 ? 'Too many wrong tries. Wait ' + left + ' s.' : pp.msg;
+    $('pinMsg').textContent = left > 0 ? T('Too many wrong tries. Wait ') + left + T(' s.') : pp.msg;
     h = '';
     for (i = 0; i < PKEYS.length; i++) {
-      lab = PKEYS[i] === 'del' ? 'Delete' : PKEYS[i] === 'x' ? 'Cancel' : PKEYS[i];
+      lab = PKEYS[i] === 'del' ? T('Delete') : PKEYS[i] === 'x' ? T('Cancel') : PKEYS[i];
       h += '<span class="pkey' + (lab.length > 1 ? ' pword' : '') + (i === pp.sel ? ' foc' : '') + '" data-i="' + i + '">' + lab + '</span>';
     }
-    if (pp.forgot) h += '<span class="pkey pforgot' + (pp.sel === 12 ? ' foc' : '') + '" data-i="12">Forgot the PIN?</span>';
+    if (pp.forgot) h += '<span class="pkey pforgot' + (pp.sel === 12 ? ' foc' : '') + T('" data-i="12">Forgot the PIN?</span>');
     A.setHtml($('pinKeys'), h);
     if (left > 0 && !pinTick) pinTick = setInterval(renderPin, 1000);
     if (left <= 0 && pinTick) { clearInterval(pinTick); pinTick = null; }
@@ -194,7 +195,7 @@
     if (!p || p.buf.length < 4) return;
     pin = p.buf;
     if (p.check && !p.check(pin)) {
-      p.buf = ''; p.msg = p.wrong || 'Wrong PIN';
+      p.buf = ''; p.msg = p.wrong || T('Wrong PIN');
       if (p.count !== false && ++pinFails >= 5) { pinFails = 0; pinLock = Date.now() + 30000; }
       renderPin();
       return;
@@ -241,7 +242,7 @@
   /* a new PIN, typed twice */
   function newPin(title, cb) {
     A.askPin(title, {}, function (a) {
-      A.askPin('Type it again', { check: function (b) { return a === b; }, wrong: 'Not the same. Try again', count: false }, function () { cb(a); });
+      A.askPin(T('Type it again'), { check: function (b) { return a === b; }, wrong: T('Not the same. Try again'), count: false }, function () { cb(a); });
     });
   }
   /* The main profile's PIN or the kid PIN is forgotten: the subscription password of a saved
@@ -249,13 +250,13 @@
   function forgotOwner(what, clear, then) {
     var i, has = false;
     for (i = 0; i < A.accounts.length; i++) if (A.accounts[i].password) has = true;
-    if (!has) { A.toast('No subscription password is saved here. Reinstall Joudify to remove the PIN.'); return; }
-    A.prompt('Forgot the ' + what + '? Type your subscription password', '', function (v) {
+    if (!has) { A.toast(T('No subscription password is saved here. Reinstall Joudify to remove the PIN.')); return; }
+    A.prompt(T('Forgot the ') + what + T('? Type your subscription password'), '', function (v) {
       var ok = false, j;
       for (j = 0; j < A.accounts.length; j++) if (A.accounts[j].password && A.accounts[j].password === v) ok = true;
-      if (!ok) { A.toast('Wrong password'); return; }
+      if (!ok) { A.toast(T('Wrong password')); return; }
       clear(); A.saveProfiles();
-      A.toast('The ' + what + ' was removed');
+      A.toast(T('The ') + what + T(' was removed'));
       then();
     }, { secret: true, max: 200 });
   }
@@ -270,18 +271,18 @@
     var fromKid = !p.kid && (first ? A.kids().length > 0 : !!A.profile.kid);
     if (p === A.profile && !first) return go();
     if (p.pin) {
-      return A.askPin('PIN for ' + p.name, {
+      return A.askPin(T('PIN for ') + p.name, {
         check: function (pin) { return A.pinOk(p.pin, pin); },
         forgot: function () {
-          if (p.id === 'p0') forgotOwner('PIN', function () { delete p.pin; }, go);
-          else A.toast(A.mainProfile().name + ' can remove this PIN: Settings > Profiles');
+          if (p.id === 'p0') forgotOwner(T('PIN'), function () { delete p.pin; }, go);
+          else A.toast(A.mainProfile().name + T(' can remove this PIN: Settings > Profiles'));
         }
       }, go);
     }
     if (fromKid && A.profiles.kidPin) {
-      return A.askPin('Parent PIN', {
+      return A.askPin(T('Parent PIN'), {
         check: function (pin) { return A.pinOk(A.profiles.kidPin, pin); },
-        forgot: function () { forgotOwner('parent PIN', function () { delete A.profiles.kidPin; }, go); }
+        forgot: function () { forgotOwner(T('parent PIN'), function () { delete A.profiles.kidPin; }, go); }
       }, go);
     }
     go();
@@ -303,7 +304,7 @@
     var l = A.profiles.list, h = '', i;
     for (i = 0; i < l.length; i++) {
       h += '<div class="pcard' + (l[i].kid ? ' kid' : '') + (i === ps.sel ? ' foc' : '') + '" data-i="' + i + '"><div class="pav">' +
-        esc(l[i].name.charAt(0).toUpperCase()) + '</div><div class="pnm" dir="auto">' + esc(l[i].name) + '</div><div class="pk">' + (l[i].kid ? 'Kid profile' : '') + (l[i].kid && l[i].pin ? '  ·  ' : '') + (l[i].pin ? 'PIN' : '') + '</div></div>';
+        esc(l[i].name.charAt(0).toUpperCase()) + '</div><div class="pnm" dir="auto">' + esc(l[i].name) + '</div><div class="pk">' + (l[i].kid ? T('Kid profile') : '') + (l[i].kid && l[i].pin ? '  ·  ' : '') + (l[i].pin ? T('PIN') : '') + '</div></div>';
     }
     A.setHtml($('profCards'), h);
   }
@@ -331,39 +332,39 @@
   $('profBtn').addEventListener('click', function () { if (ui.screen === 'main') A.showProfiles(); });
 
   /* ---------- Settings > Profiles ---------- */
-  function mins(sec) { return Math.max(0, Math.round(sec / 60)) + ' min'; }
+  function mins(sec) { return Math.max(0, Math.round(sec / 60)) + T(' min'); }
   A.profileRows = function (sub) {
     var out = [], l = A.profiles.list, i, p, u, main = A.isMain(), own;
     if (sub.kind === 'profiles') {
-      for (i = 0; i < l.length; i++) out.push({ set: 'prof', prof: l[i], n: l[i].name, v: [l[i].id === 'p0' ? 'Main' : l[i].kid ? 'Kid' : (l[i].manage !== false ? 'Normal' : 'Normal, watch only'), l[i].pin ? 'PIN' : '', l[i] === A.profile ? 'Active' : ''].filter(String).join('  ·  ') });
-      out.push({ set: 'profAdd', n: 'Add a profile', v: '' });
-      out.push({ set: 'profAddKid', n: 'Add a kid profile', v: '' });
-      out.push({ set: 'kidPin', n: 'Parent PIN (asked when leaving a kid profile)', v: A.profiles.kidPin ? 'On' : 'Off' });
-      out.push({ set: 'info', n: A.kids().length ? 'To choose what a kid sees: press ' + (A.plat.label.kid || 'the green button') + ' on a channel, movie, series or category.' : 'A kid profile shows only what you add to it.', v: '' });
+      for (i = 0; i < l.length; i++) out.push({ set: 'prof', prof: l[i], n: l[i].name, v: [l[i].id === 'p0' ? T('Main') : l[i].kid ? T('Kid') : (l[i].manage !== false ? T('Normal') : T('Normal, watch only')), l[i].pin ? T('PIN') : '', l[i] === A.profile ? T('Active') : ''].filter(String).join('  ·  ') });
+      out.push({ set: 'profAdd', n: T('Add a profile'), v: '' });
+      out.push({ set: 'profAddKid', n: T('Add a kid profile'), v: '' });
+      out.push({ set: 'kidPin', n: T('Parent PIN (asked when leaving a kid profile)'), v: A.profiles.kidPin ? T('On') : T('Off') });
+      out.push({ set: 'info', n: A.kids().length ? T('To choose what a kid sees: press ') + (A.plat.label.kid || T('the green button')) + T(' on a channel, movie, series or category.') : T('A kid profile shows only what you add to it.'), v: '' });
     } else {
       p = sub.prof; own = p === A.profile;
-      sub.title = 'Profile: ' + p.name;
-      if (main && !own) out.push({ set: 'pSwitch', n: 'Switch to this profile', v: '' });
-      out.push({ set: 'pName', n: 'Name', v: p.name });
+      sub.title = T('Profile: ') + p.name;
+      if (main && !own) out.push({ set: 'pSwitch', n: T('Switch to this profile'), v: '' });
+      out.push({ set: 'pName', n: T('Name'), v: p.name });
       if (main && p.id !== 'p0') {
-        out.push({ set: 'pKid', n: 'Role', v: p.kid ? 'Kid (sees only what you add)' : 'Normal' });
-        if (!p.kid) out.push({ set: 'pManage', n: 'Can change settings (accounts, options, what kids see)', v: p.manage !== false ? 'On' : 'Off' });
+        out.push({ set: 'pKid', n: T('Role'), v: p.kid ? T('Kid (sees only what you add)') : T('Normal') });
+        if (!p.kid) out.push({ set: 'pManage', n: T('Can change settings (accounts, options, what kids see)'), v: p.manage !== false ? T('On') : T('Off') });
       }
       if (main && p.kid) {
         u = usage(p);
-        out.push({ set: 'pLimit', n: 'Daily screen time', v: p.limit ? p.limit + ' min' : 'No limit' });
+        out.push({ set: 'pLimit', n: T('Daily screen time'), v: p.limit ? p.limit + T(' min') : T('No limit') });
         if (p.limit) {
-          out.push({ set: 'pMore', n: 'Add 30 minutes for today', v: '' });
-          out.push({ set: 'info', n: 'Watched today: ' + mins(u.sec) + '  ·  left: ' + mins(A.timeLeft(p)), v: '' });
+          out.push({ set: 'pMore', n: T('Add 30 minutes for today'), v: '' });
+          out.push({ set: 'info', n: T('Watched today: ') + mins(u.sec) + T('  ·  left: ') + mins(A.timeLeft(p)), v: '' });
         }
       }
       if (own) {
-        out.push({ set: 'pPin', n: 'PIN for this profile (asked when switching to it)', v: p.pin ? 'On' : 'Off' });
-        if (p.pin) out.push({ set: 'pPinChange', n: 'Change the PIN', v: '' });
-      } else if (main && p.pin) out.push({ set: 'pPinRemove', n: "Remove this profile's PIN", v: '' });
-      if (main) out.push({ set: 'pStart', n: 'Start the app in this profile', v: A.profiles.startIn === p.id ? 'On' : 'Off' });
-      if (main && p.id !== 'p0' && !own) out.push({ set: 'pDel', n: 'Delete this profile', v: '' });
-      if (!main) out.push({ set: 'info', n: A.mainProfile().name + ' manages the profiles.', v: '' });
+        out.push({ set: 'pPin', n: T('PIN for this profile (asked when switching to it)'), v: p.pin ? T('On') : T('Off') });
+        if (p.pin) out.push({ set: 'pPinChange', n: T('Change the PIN'), v: '' });
+      } else if (main && p.pin) out.push({ set: 'pPinRemove', n: T("Remove this profile's PIN"), v: '' });
+      if (main) out.push({ set: 'pStart', n: T('Start the app in this profile'), v: A.profiles.startIn === p.id ? T('On') : T('Off') });
+      if (main && p.id !== 'p0' && !own) out.push({ set: 'pDel', n: T('Delete this profile'), v: '' });
+      if (!main) out.push({ set: 'info', n: A.mainProfile().name + T(' manages the profiles.'), v: '' });
     }
     sub.items = out;
     if (sub.itemSel >= out.length) sub.itemSel = out.length - 1;
@@ -372,7 +373,7 @@
   A.openProfiles = function () {
     var sub;
     if (!A.isMain()) return openEdit(A.profile, null);
-    sub = { kind: 'profiles', title: 'Profiles', items: [], itemSel: Math.max(0, A.profiles.list.indexOf(A.profile)), itemTop: 0 };
+    sub = { kind: 'profiles', title: T('Profiles'), items: [], itemSel: Math.max(0, A.profiles.list.indexOf(A.profile)), itemTop: 0 };
     A.profileRows(sub);
     ui.sub = sub; ui.zone = 'items'; V.render();
   };
@@ -389,7 +390,7 @@
     V.render();
   }
   function addProfile(kid, sub) {
-    A.prompt(kid ? "Kid's name" : 'Profile name', '', function (name) {
+    A.prompt(kid ? T("Kid's name") : T('Profile name'), '', function (name) {
       var p = { id: 'p' + Date.now().toString(36), name: name, kid: kid, limit: 0, manage: false };
       A.profiles.list.push(p);
       A.saveProfiles();
@@ -404,33 +405,33 @@
     /* everyone may rename and lock their own profile; the rest is the main profile's */
     if (row.set === 'pPin') {
       if (p !== A.profile) return;
-      if (p.pin) return A.askPin('Current PIN', { check: function (pin) { return A.pinOk(p.pin, pin); } }, function () { delete p.pin; A.toast('PIN switched off'); refresh(sub); });
-      return newPin('New PIN for ' + p.name, function (pin) { p.pin = A.pinMake(pin); A.toast('PIN switched on'); refresh(sub); });
+      if (p.pin) return A.askPin(T('Current PIN'), { check: function (pin) { return A.pinOk(p.pin, pin); } }, function () { delete p.pin; A.toast(T('PIN switched off')); refresh(sub); });
+      return newPin(T('New PIN for ') + p.name, function (pin) { p.pin = A.pinMake(pin); A.toast(T('PIN switched on')); refresh(sub); });
     }
     if (row.set === 'pPinChange') {
       if (p !== A.profile || !p.pin) return;
-      return A.askPin('Current PIN', { check: function (pin) { return A.pinOk(p.pin, pin); } }, function () {
-        newPin('New PIN for ' + p.name, function (pin) { p.pin = A.pinMake(pin); A.toast('PIN changed'); refresh(sub); });
+      return A.askPin(T('Current PIN'), { check: function (pin) { return A.pinOk(p.pin, pin); } }, function () {
+        newPin(T('New PIN for ') + p.name, function (pin) { p.pin = A.pinMake(pin); A.toast(T('PIN changed')); refresh(sub); });
       });
     }
-    if (row.set === 'pName' && (main || p === A.profile)) return A.prompt('Profile name', p.name, function (name) { p.name = name; refresh(sub); });
+    if (row.set === 'pName' && (main || p === A.profile)) return A.prompt(T('Profile name'), p.name, function (name) { p.name = name; refresh(sub); });
     if (!main) return;
     if (row.set === 'kidPin') {
-      if (!A.profiles.kidPin) return newPin('New parent PIN', function (pin) { A.profiles.kidPin = A.pinMake(pin); A.toast('Parent PIN switched on'); refresh(sub); });
-      return A.pick('Parent PIN', ['Change it', 'Switch it off', 'Cancel'], function (n) {
-        if (n === 0) newPin('New parent PIN', function (pin) { A.profiles.kidPin = A.pinMake(pin); A.toast('Parent PIN changed'); refresh(sub); });
-        else if (n === 1) { delete A.profiles.kidPin; A.toast('Parent PIN switched off'); refresh(sub); }
+      if (!A.profiles.kidPin) return newPin(T('New parent PIN'), function (pin) { A.profiles.kidPin = A.pinMake(pin); A.toast(T('Parent PIN switched on')); refresh(sub); });
+      return A.pick(T('Parent PIN'), [T('Change it'), T('Switch it off'), T('Cancel')], function (n) {
+        if (n === 0) newPin(T('New parent PIN'), function (pin) { A.profiles.kidPin = A.pinMake(pin); A.toast(T('Parent PIN changed')); refresh(sub); });
+        else if (n === 1) { delete A.profiles.kidPin; A.toast(T('Parent PIN switched off')); refresh(sub); }
       });
     }
     if (row.set === 'pPinRemove') {
-      return A.pick('Remove the PIN of ' + p.name + '?', ['Remove it', 'Cancel'], function (n) { if (n === 0) { delete p.pin; A.toast('PIN removed'); refresh(sub); } });
+      return A.pick(T('Remove the PIN of ') + p.name + '?', [T('Remove it'), T('Cancel')], function (n) { if (n === 0) { delete p.pin; A.toast(T('PIN removed')); refresh(sub); } });
     }
     if (row.set === 'prof') return openEdit(row.prof, sub);
     if (row.set === 'profAdd') return addProfile(false, sub);
     if (row.set === 'profAddKid') return addProfile(true, sub);
     if (row.set === 'pSwitch') return A.enterProfile(p);
     if (row.set === 'pKid') {
-      if (p === A.profile) { A.toast('Switch to another profile first'); return; }
+      if (p === A.profile) { A.toast(T('Switch to another profile first')); return; }
       p.kid = !p.kid; A.loadKidMarks(); A.touch();
     } else if (row.set === 'pManage') {
       p.manage = p.manage === false;
@@ -440,7 +441,7 @@
     } else if (row.set === 'pMore') {
       u = usage(p); u.extra = (u.extra || 0) + 1800;
       A.store.set('usage.' + p.id, u);
-      A.toast('30 minutes added for today');
+      A.toast(T('30 minutes added for today'));
     } else if (row.set === 'pStart') {
       A.profiles.startIn = A.profiles.startIn === p.id ? '' : p.id;
     } else if (row.set === 'pDel') {

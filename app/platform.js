@@ -3,6 +3,7 @@
    ships its own platform.js with the same shape (native playback, remote keys). */
 (function () {
   'use strict';
+  var T = window.IPTV.t;
   var A = window.IPTV = window.IPTV || {};
   var B = window.pcBridge || null;
 
@@ -10,14 +11,14 @@
   var KEYMAP = {
     8: 'BACK', 70: 'YELLOW', 72: 'BLUE', 32: 'PAUSE', 77: 'MUTE',
     187: 'VOLUP', 107: 'VOLUP', 189: 'VOLDN', 109: 'VOLDN',
-    65: 'RED', 83: 'GREEN', 82: 'ASPECT', 86: 'EXT', 73: 'INFO', 75: 'KID', 80: 'PROF', 68: 'DL'
+    65: 'RED', 83: 'GREEN', 82: 'ASPECT', 86: 'EXT', 73: 'INFO', 75: 'KID', 80: 'PROF', 68: 'DL', 84: 'TRAILER'
   };
 
   function names(list) {
     var out = [], i, t;
     for (i = 0; i < (list ? list.length : 0); i++) {
       t = list[i];
-      out.push(String(t.name || t.lang || ('Track ' + (i + 1))) + (t.name && t.lang && t.name !== t.lang ? ' (' + t.lang + ')' : ''));
+      out.push(String(t.name || t.lang || (T('Track ') + (i + 1))) + (t.name && t.lang && t.name !== t.lang ? ' (' + t.lang + ')' : ''));
     }
     return out;
   }
@@ -95,7 +96,9 @@
     hasLock: false,          /* the Lock button (blocks keys and mouse until its icon is clicked) is switched off */
     canHold: true,           /* playbackRate 0 holds the picture while the buffer refills */
     deviceName: 'PC',
-    remoteNote: 'If the phone cannot open the address, allow Joudify in the Windows Firewall question (Private networks).',
+    /* a trailer opens in its own small window (main.js); resolves false if it could not */
+    trailer: B && B.trailer ? function (id) { return B.trailer(id); } : null,
+    remoteNote: T('If the phone cannot open the address, allow Joudify in the Windows Firewall question (Private networks).'),
     hasRemote: !!(B && B.remote),  /* phone remote over the home network (remote-main.js, app/remote.js) */
     remote: B && B.remote,
     quietStart: /[?&]quiet=1/.test(location.search),   /* started minimized by Windows: do not play anything by itself */
@@ -105,9 +108,9 @@
     showPassword: false,
     canPickFile: !!window.FileReader,
     formats: ['m3u8', 'ts'], /* live engines this platform can try */
-    label: { fav: 'F', hide: 'H', page: 'PgUp / PgDn', back: 'Esc', ok: 'Enter', audio: 'A', subs: 'S', aspect: 'R', ext: 'V', info: 'I', kid: 'K', dl: 'D' },
-    favHelp: 'Press F on any channel, movie or series to add it.',
-    tabsHint: '  ·  <b>F11</b> full screen  ·  <b>F1</b> all keys',
+    label: { fav: 'F', hide: 'H', page: 'PgUp / PgDn', back: 'Esc', ok: 'Enter', audio: 'A', subs: 'S', aspect: 'R', ext: 'V', info: 'I', kid: 'K', dl: 'D', trailer: 'T' },
+    favHelp: T('Press F on any channel, movie or series to add it.'),
+    tabsHint: T('  ·  <b>F11</b> full screen  ·  <b>F1</b> all keys'),
 
     /* Keyboard-only extras. Returns the name of an app action or ''. */
     shortcut: function (k, e, inInput) {
@@ -119,17 +122,17 @@
       return '';
     },
     help: [
-      ['Everywhere', [['Arrows / Enter', 'move / open'], ['Esc or Backspace', 'back'], ['Ctrl+1 ... Ctrl+7', 'jump to a section'], ['/ or Ctrl+F', 'search'],
-        ['PgUp / PgDn, Home / End', 'page, first / last'], ['F11', 'full screen'], ['P', 'switch profile'], ['F1 or ?', 'this list']]],
-      ['Lists', [['F', 'favorite'], ['H (on a category)', 'hide / un-hide'], ['K', 'add to / remove from the kid profile'], ['D', 'download a movie or episode'],
-        ['Del (Downloads)', 'delete a download'], ['0-9 (Live TV)', 'channel number']]],
-      ['Watching a movie or episode', [['Space or Enter', 'pause / continue'], ['Left / Right', '30 seconds back / forward'], ['Shift + Left / Right', '10 seconds'],
-        ['Ctrl + Left / Right', '5 minutes'], ['0-9', 'jump to 0% ... 90%'], ['Home', 'start again from the beginning'], ['PgUp / PgDn', 'next / previous episode']]],
-      ['Watching live TV', [['Up / Down', 'next / previous channel'], ['0-9', 'channel number'], ['Space', 'pause / back to live']]],
-      ['Watching, always', [['Up / Down (movies), + / -', 'volume'], ['M', 'mute'], ['A / S', 'audio track / subtitles'], ['R', 'picture: fit, fill, stretch'], ['I', 'stream info (buffer, speed, stalls)'],
-        ['F', 'favorite'], ['V', 'open in VLC'], ['Esc', 'back to the list']]]
+      [T('Everywhere'), [[T('Arrows / Enter'), T('move / open')], [T('Esc or Backspace'), T(' back')], ['Ctrl+1 ... Ctrl+7', T('jump to a section')], [T('/ or Ctrl+F'), T(' search')],
+        ['PgUp / PgDn, Home / End', T('page, first / last')], ['F11', T('full screen')], ['P', T('switch profile')], [T('F1 or ?'), T('this list')]]],
+      [T('Lists'), [['F', T(' favorite')], [T('H (on a category)'), T('hide / un-hide')], ['K', T('add to / remove from the kid profile')], ['D', T('download a movie or episode')], [T('T (movie or series page)'), 'trailer'],
+        [T('Del (Downloads)'), T('delete a download')], [T('0-9 (Live TV)'), T('channel number')]]],
+      [T('Watching a movie or episode'), [[T('Space or Enter'), T('pause / continue')], [T('Left / Right'), T('30 seconds back / forward')], [T('Shift + Left / Right'), T('10 seconds')],
+        [T('Ctrl + Left / Right'), T('5 minutes')], ['0-9', T('jump to 0% ... 90%')], ['Home', T('start again from the beginning')], ['PgUp / PgDn', T('next / previous episode')]]],
+      [T('Watching live TV'), [[T('Up / Down'), T('next / previous channel')], ['0-9', T('channel number')], ['Space', T('pause / back to live')]]],
+      [T('Watching, always'), [[T('Up / Down (movies), + / -'), T(' volume')], ['M', T(' mute')], ['A / S', T('audio track / subtitles')], ['R', T('picture: fit, fill, stretch')], ['I', T('stream info (buffer, speed, stalls)')],
+        ['F', 'favorite'], ['V', T('open in VLC')], ['Esc', T('back to the list')]]]
     ],
-    cantPlay: 'Cannot play this video here. Press V to open it in VLC.',
+    cantPlay: T('Cannot play this video here. Press V to open it in VLC.'),
 
     mapKey: function (k, e) {
       if (e.ctrlKey || e.altKey || e.metaKey) return k;

@@ -4,6 +4,7 @@
    address or a password: `card()` below is the only thing that leaves the app. */
 (function () {
   'use strict';
+  var T = window.IPTV.t;
   var A = window.IPTV, $ = A.$, P = A.plat, ui = A.ui, V = A.V;
   if (!P.hasRemote) return;
   var R = P.remote, info = { enabled: false, running: false, url: '', code: '', qr: '', phones: 0, error: '', others: [] };
@@ -39,10 +40,10 @@
     return null;
   }
   function ready() {
-    if (A.pinOpen()) return 'Enter the PIN on the ' + DEV + ' first';
-    if (ui.screen === 'login') return 'Sign in on the ' + DEV + ' first';
-    if (ui.screen === 'profiles') return 'Choose a profile on the ' + DEV + ' first';
-    if (ui.screen === 'timeup') return 'Screen time is over for today';
+    if (A.pinOpen()) return T('Enter the PIN on the ') + DEV + T(' first');
+    if (ui.screen === 'login') return T('Sign in on the ') + DEV + T(' first');
+    if (ui.screen === 'profiles') return T('Choose a profile on the ') + DEV + T(' first');
+    if (ui.screen === 'timeup') return T('Screen time is over for today');
     return '';
   }
 
@@ -74,15 +75,15 @@
 
   var M = {};
   M.hello = function (p, cb) {
-    cb({ ok: 1, types: types(), kid: A.isKid(), profile: A.profile ? A.profile.name : '', hasVolume: !!P.hasVolume, device: DEV });
+    cb({ ok: 1, types: types(), kid: A.isKid(), profile: A.profile ? A.profile.name : '', hasVolume: !!P.hasVolume, device: DEV, lang: A.lang });
   };
   M.cats = function (p, cb) {
     var type = String(p.type || '');
-    if (types().indexOf(type) < 0) return cb({ error: 'Not available' });
-    if (type === 'fav') return cb({ cats: [{ id: '*', name: 'All' }, { id: 'live', name: 'Live TV' }, { id: 'vod', name: 'Movies' }, { id: 'series', name: 'Series' }] });
+    if (types().indexOf(type) < 0) return cb({ error: T('Not available') });
+    if (type === 'fav') return cb({ cats: [{ id: '*', name: T('All') }, { id: 'live', name: T('Live TV') }, { id: 'vod', name: T('Movies') }, { id: 'series', name: T('Series') }] });
     if (!LIBS[type]) return cb({ cats: [] });
     withType(type, function () {
-      var d = A.data[type], hid = hiddenOf(type), out = [{ id: '*', name: 'All' }], i;
+      var d = A.data[type], hid = hiddenOf(type), out = [{ id: '*', name: T('All') }], i;
       if (d) for (i = 0; i < d.cats.length; i++) if (!hid[d.cats[i].id]) out.push({ id: d.cats[i].id, name: d.cats[i].name });
       cb({ cats: out });
     });
@@ -92,7 +93,7 @@
     var off = Math.max(0, p.offset | 0), lim = Math.max(1, Math.min(120, p.limit | 0 || 60));
     withType(type, function () {
       var arr = source(type, cat), sig, out = [], i;
-      if (!arr) return cb({ error: 'Not available' });
+      if (!arr) return cb({ error: T('Not available') });
       if (q) arr = arr.filter(function (it) { return (it.l || String(it.n || '').toLowerCase()).indexOf(q) >= 0; });
       sig = [type, cat, q, A.gen, arr.length].join('|');
       keep(sig, arr);
@@ -102,7 +103,7 @@
   };
   M.episodes = function (p, cb) {
     var hit = pickItem(p), it;
-    if (!hit || hit.arr[hit.idx].t !== 'series') return cb({ error: 'Series not found. Refresh the list.' });
+    if (!hit || hit.arr[hit.idx].t !== 'series') return cb({ error: T('Series not found. Refresh the list.') });
     it = hit.arr[hit.idx];
     A.seriesInfo(it, function (err, d) {
       var sig, out = [], i;
@@ -116,9 +117,9 @@
   M.play = function (p, cb) {
     var why = ready(), hit = pickItem(p), it;
     if (why) return cb({ error: why });
-    if (!hit) return cb({ error: 'Not found. Refresh the list.' });
+    if (!hit) return cb({ error: T('Not found. Refresh the list.') });
     it = hit.arr[hit.idx];
-    if (it.t === 'series') return cb({ error: 'Choose an episode' });
+    if (it.t === 'series') return cb({ error: T('Choose an episode') });
     if (A.pickOpen()) A.pickKey(A.K.BACK);
     if (A.promptOpen()) A.promptDone(false);
     A.startPlay(hit.arr, hit.idx, { fromStart: !!p.fromStart });
@@ -126,9 +127,9 @@
   };
   M.fav = function (p, cb) {
     var hit = pickItem(p);
-    if (A.isKid()) return cb({ error: 'Not in a kid profile' });
+    if (A.isKid()) return cb({ error: T('Not in a kid profile') });
     if (A.pinOpen()) return cb({ error: ready() });
-    if (!hit) return cb({ error: 'Not found. Refresh the list.' });
+    if (!hit) return cb({ error: T('Not found. Refresh the list.') });
     A.toggleFav(hit.arr[hit.idx]);
     if (ui.screen === 'main') V.render();
     cb({ ok: 1, f: card(hit.arr[hit.idx]).f ? 1 : 0 });
@@ -137,18 +138,18 @@
   /* ---------- accounts ----------
      An account's name holds its username and server address, so the phone never gets it:
      it sees "Account 2 (Xtream)", numbered as in Settings > Accounts and playlists. */
-  function accLabel(i) { return 'Account ' + (i + 1) + (A.accounts[i].kind === 'm3u' ? ' (playlist)' : ' (Xtream)'); }
+  function accLabel(i) { return T('Account ') + (i + 1) + (A.accounts[i].kind === 'm3u' ? T(' (playlist)') : T(' (Xtream)')); }
   M.accounts = function (p, cb) {
     var out = [], i;
-    if (!A.canManage()) return cb({ error: 'This profile cannot change accounts' });
+    if (!A.canManage()) return cb({ error: T('This profile cannot change accounts') });
     for (i = 0; i < A.accounts.length; i++) out.push({ n: accLabel(i), on: A.accounts[i] === A.account ? 1 : 0 });
     cb({ accounts: out });
   };
   M.account = function (p, cb) {
     var why = ready(), i = p.idx | 0;
     if (why) return cb({ error: why });
-    if (!A.canManage()) return cb({ error: 'This profile cannot change accounts' });
-    if ((p.total | 0) !== A.accounts.length || !A.accounts[i]) return cb({ error: 'The accounts changed. Open the list again.' });
+    if (!A.canManage()) return cb({ error: T('This profile cannot change accounts') });
+    if ((p.total | 0) !== A.accounts.length || !A.accounts[i]) return cb({ error: T('The accounts changed. Open the list again.') });
     if (A.accounts[i] === A.account && !A.offline) return cb({ ok: 1, same: 1 });
     if (A.pickOpen()) A.pickKey(A.K.BACK);
     if (A.promptOpen()) A.promptDone(false);
@@ -166,7 +167,7 @@
   }
   M.key = function (p, cb) {
     var code = KEYS[String(p.name || '')];
-    if (!code) return cb({ error: 'Unknown key' });
+    if (!code) return cb({ error: T('Unknown key') });
     sendKey(code);
     cb({ ok: 1 }); push();
   };
@@ -176,7 +177,7 @@
   }
   M.text = function (p, cb) {
     var el = activeInput(), ev;
-    if (!el) return cb({ error: 'Select a text box on the ' + DEV + ' first (search, login or a name)' });
+    if (!el) return cb({ error: T('Select a text box on the ') + DEV + T(' first (search, login or a name)') });
     el.value = String(p.value == null ? '' : p.value).slice(0, 300);
     ev = document.createEvent('Event'); ev.initEvent('input', true, true); el.dispatchEvent(ev);
     if (p.enter) sendKey(13);
@@ -184,7 +185,7 @@
   };
   M.ctl = function (p, cb) {
     var C = A.playerCtl, a = String(p.a || ''), v = +p.v;
-    if (ui.screen !== 'player' || !A.player.active) return cb({ error: 'Nothing is playing' });
+    if (ui.screen !== 'player' || !A.player.active) return cb({ error: T('Nothing is playing') });
     if (a === 'toggle') C.toggle();
     else if (a === 'seek' && isFinite(v)) C.seek(Math.max(-3600, Math.min(3600, v)));
     else if (a === 'seekTo' && isFinite(v)) C.seekTo(Math.max(0, Math.min(1, v)));
@@ -194,14 +195,14 @@
     else if (a === 'next') C.zap(1);
     else if (a === 'prev') C.zap(-1);
     else if (a === 'stop') A.stopPlay();
-    else return cb({ error: 'Unknown action' });
+    else return cb({ error: T('Unknown action') });
     cb({ ok: 1 }); push();
   };
 
   /* ---------- state for the phone ---------- */
   function state() {
     var pl = A.player, v = $('video'), it = pl.active ? pl.item : null, el = activeInput(), s;
-    s = { screen: ui.screen, profile: A.profile ? A.profile.name : '', kid: A.isKid() ? 1 : 0, types: types(), gen: A.gen };
+    s = { screen: ui.screen, profile: A.profile ? A.profile.name : '', kid: A.isKid() ? 1 : 0, types: types(), gen: A.gen, lang: A.lang };
     if (ui.screen === 'main' && A.TABS[ui.tab]) s.tab = A.TABS[ui.tab].name;
     if (el) s.input = { v: String(el.value || '').slice(0, 300), ph: el.placeholder || '', secret: el.type === 'password' ? 1 : 0 };
     if (s.input && s.input.secret) s.input.v = '';
@@ -235,9 +236,9 @@
     var done = false;
     function reply(r) { if (!done) { done = true; R.reply(c.id, r); } }
     try {
-      if (!M[c.m]) return reply({ error: 'Unknown request' });
+      if (!M[c.m]) return reply({ error: T('Unknown request') });
       M[c.m](c.p || {}, reply);
-    } catch (e) { reply({ error: 'Joudify could not do that' }); }
+    } catch (e) { reply({ error: T('Joudify could not do that') }); }
   });
 
   /* ---------- Settings rows and the pairing box ---------- */
@@ -245,21 +246,21 @@
     var h;
     A.show($('remoteBox'), boxOpen);
     if (!boxOpen) return;
-    h = '<div id="remoteCard"><h1>Phone remote</h1>';
+    h = T('<div id="remoteCard"><h1>Phone remote</h1>');
     if (info.error) h += '<p class="rerr">' + A.esc(info.error) + '</p>';
-    else if (!info.running) h += '<p>Starting...</p>';
+    else if (!info.running) h += T('<p>Starting...</p>');
     else {
       h += '<div class="rcols"><div class="rqr">' + (info.qr ? '<img src="' + A.esc(info.qr) + '" alt="">' : '') + '</div><div class="rtxt">' +
-        '<p><b>1.</b> Connect the phone to the same Wi-Fi as this ' + DEV + '.</p>' +
-        '<p><b>2.</b> Scan the code with the phone camera.</p>' +
-        '<p class="rdim">Or open this address in the phone browser and type the code:</p>' +
+        T('<p><b>1.</b> Connect the phone to the same Wi-Fi as this ') + DEV + '.</p>' +
+        T('<p><b>2.</b> Scan the code with the phone camera.</p>') +
+        T('<p class="rdim">Or open this address in the phone browser and type the code:</p>') +
         '<p class="raddr">' + A.esc(info.url.replace(/^http:\/\//, '').replace(/\/$/, '')) + '</p>' +
         '<p class="rcode">' + A.esc(info.code.slice(0, 3) + ' ' + info.code.slice(3)) + '</p>' +
-        '<p class="rdim">' + (info.phones ? info.phones + (info.phones === 1 ? ' phone is' : ' phones are') + ' connected now.' : 'No phone is connected yet.') + '</p>' +
+        '<p class="rdim">' + (info.phones ? info.phones + (info.phones === 1 ? T(' phone is') : T(' phones are')) + T(' connected now.') : T('No phone is connected yet.')) + '</p>' +
         '</div></div>' +
         (P.remoteNote ? '<p class="rdim">' + A.esc(P.remoteNote) + '</p>' : '');
     }
-    A.setHtml($('remoteBox'), h + '<div class="hnote">Press ' + A.esc(P.label.back) + ' or click to close</div></div>');
+    A.setHtml($('remoteBox'), h + T('<div class="hnote">Press ') + A.esc(P.label.back) + T(' or click to close</div></div>'));
   }
   function openBox(on) { boxOpen = !!on; drawBox(); }
   $('remoteBox').addEventListener('click', function () { openBox(false); });
@@ -275,11 +276,11 @@
   R.info().then(setInfo);
 
   A.remoteSettings = function (rows) {
-    rows.push({ set: 'remote', n: 'Phone remote (control Joudify from a phone on this Wi-Fi)', v: info.enabled ? 'On' : 'Off' });
+    rows.push({ set: 'remote', n: T('Phone remote (control Joudify from a phone on this Wi-Fi)'), v: info.enabled ? T('On') : T('Off') });
     if (info.enabled) {
-      rows.push({ set: 'remoteShow', n: 'Connect a phone (show the code)', v: info.phones ? info.phones + ' connected' : '' });
-      rows.push({ set: 'remoteReset', n: 'Disconnect all phones', v: '' });
-      if (info.canAutostart) rows.push({ set: 'remoteAuto', n: 'Start Joudify with Windows, minimized (the phone can connect any time)', v: info.autostart ? 'On' : 'Off' });
+      rows.push({ set: 'remoteShow', n: T('Connect a phone (show the code)'), v: info.phones ? info.phones + T(' connected') : '' });
+      rows.push({ set: 'remoteReset', n: T('Disconnect all phones'), v: '' });
+      if (info.canAutostart) rows.push({ set: 'remoteAuto', n: T('Start Joudify with Windows, minimized (the phone can connect any time)'), v: info.autostart ? T('On') : T('Off') });
     }
   };
   A.remoteSetting = function (row) {
@@ -290,8 +291,8 @@
     if (row.set === 'remoteShow') { openBox(true); return true; }
     if (row.set === 'remoteAuto') { R.autostart(!info.autostart).then(setInfo); return true; }
     if (row.set === 'remoteReset') {
-      A.pick('Disconnect all phones?', ['Disconnect them (they must pair again)', 'Cancel'], function (n) {
-        if (n === 0) R.reset().then(function (i) { setInfo(i); A.toast('All phones were disconnected'); });
+      A.pick(T('Disconnect all phones?'), [T('Disconnect them (they must pair again)'), T('Cancel')], function (n) {
+        if (n === 0) R.reset().then(function (i) { setInfo(i); A.toast(T('All phones were disconnected')); });
       });
       return true;
     }

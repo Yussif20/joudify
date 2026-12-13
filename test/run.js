@@ -26,7 +26,7 @@ async function launch(dir, extraEnv) {
   const keys = async (...ks) => { for (const k of ks) { await pg.keyboard.press(k); await sleep(40); } };
   const playing = (min) => pg.waitForFunction((m) => document.getElementById('video').currentTime > m, min || 0.5, { timeout: 20000 }).then(() => true, () => false);
   const shot = (name) => { fs.mkdirSync(path.join(__dirname, 'out'), { recursive: true }); return pg.screenshot({ path: path.join(__dirname, 'out', name + '.png') }); };
-  const tab = async (n) => { for (let i = 0; i < 8 && !(await pg.evaluate(() => window.IPTV.ui.screen === 'main' && window.IPTV.ui.zone === 'tabs')); i++) { await pg.keyboard.press('Escape'); await sleep(120); } if (typeof n === 'string') n = await pg.evaluate((id) => window.IPTV.TABS.map((x) => x.id).indexOf(id), n); for (let i = 0; i < 8; i++) await pg.keyboard.press('ArrowLeft'); for (let i = 0; i < n; i++) await pg.keyboard.press('ArrowRight'); await sleep(150); };
+  const tab = async (n) => { for (let i = 0; i < 8 && !(await pg.evaluate(() => window.IPTV.ui.screen === 'main' && window.IPTV.ui.zone === 'tabs')); i++) { await pg.keyboard.press('Escape'); await sleep(120); } if (typeof n === 'string') n = await pg.evaluate((id) => window.IPTV.TABS.map((x) => x.id).indexOf(id), n); const rtl = await pg.evaluate(() => !!window.IPTV.rtl); for (let i = 0; i < 8; i++) await pg.keyboard.press(rtl ? 'ArrowRight' : 'ArrowLeft'); for (let i = 0; i < n; i++) await pg.keyboard.press(rtl ? 'ArrowLeft' : 'ArrowRight'); await sleep(150); };
   return { app, pg, dir, keys, playing, errors, shot, tab, text: (sel) => pg.innerText(sel), ev: (f, a) => pg.evaluate(f, a), close: () => app.close() };
 }
 async function login(t, user, pass) {
@@ -77,6 +77,15 @@ tests.movie = async () => {
   check('moving quickly asks for nothing; coming back uses what is known', mock.state.hits.get_vod_info === hits && (await t.text('#itemsHead .hinfo')).includes('Plot of movie'));
   await t.keys('Enter'); await t.pg.waitForSelector('.detail'); await t.pg.waitForSelector('#backImg.on');
   check('backdrop behind the movie page', await t.pg.isVisible('#backdrop'));
+  const tr = await t.ev(() => window.IPTV.ui.sub.info.trailer);
+  check('trailer button only on a movie that has a trailer', (await t.text('.dbtns')).includes('Trailer') === !!tr);
+  if (!tr) { await t.keys('Escape', 'ArrowRight', 'Enter'); await t.pg.waitForSelector('.detail'); await t.pg.waitForFunction(() => document.querySelector('.dbtns').textContent.indexOf('Trailer') >= 0); }
+  await t.keys('End', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'Enter'); await sleep(200);   // Trailer is the last button
+  check('the Trailer button asks for that trailer', await t.ev(() => window.IPTV.trailerShown === 'Dn-rdKa2QYc'));
+  await t.ev(() => { window.IPTV.trailerShown = ''; }); await t.keys('t'); await sleep(150);
+  check('T opens it too', await t.ev(() => window.IPTV.trailerShown === 'Dn-rdKa2QYc'));
+  check('the main process refuses anything that is not a video id', await t.ev(() => window.pcBridge.trailer('https://evil.example/x')) === false);
+  await t.keys('ArrowLeft');
   await t.shot('movie-backdrop');
   await t.keys('Escape'); await sleep(150);
   check('backdrop goes when the page is left', !(await t.pg.isVisible('#backdrop')));
@@ -305,6 +314,9 @@ tests.series = async () => {
   check('backdrop behind the episode list', await t.pg.isVisible('#backdrop') && /back300/.test(await t.ev(() => document.getElementById('backImg').src)));
   check('episode rows have a thumbnail and a duration', /ep9001/.test(await t.ev(() => document.querySelector('#items .row.ep img').src)) && (await t.text('#items .row >> nth=0')).includes('40m') && (await t.text('#items .row >> nth=1')).includes('1h 1m'));
   check('an episode without a thumbnail keeps the same row shape', await t.pg.locator('#items .row.ep').count() === 3 && await t.pg.locator('#items .row.ep .noimg').count() === 2);
+  check('series page has a Trailer button, id taken from an address', (await t.text('#strip')).includes('Trailer') && await t.ev(() => window.IPTV.ui.sub.info.trailer === 'abcDEF_1234'));
+  await t.pg.click('#strip [data-trailer]'); await sleep(150);
+  check('clicking it asks for the trailer', await t.ev(() => window.IPTV.trailerShown === 'abcDEF_1234'));
   check('episodes listed', await t.pg.locator('#items .row').count() === 3);
   check('seasons in the left pane', (await t.text('#cats')).includes('Season 2'));
   check('series info strip', (await t.text('#strip')).includes('A show about tests'));
@@ -1011,6 +1023,84 @@ tests.remote = async () => {
   await t2.close();
 };
 
+/* Arabic: the language switch, right-to-left layout and mirrored arrow keys. */
+tests.lang = async () => {
+  mock.state.mode = 'hls';
+  const PORT = 8794, base = 'http://127.0.0.1:' + PORT;
+  const t = await launch(null, { IPTV_REMOTE_PORT: String(PORT) }); await login(t);
+  await t.tab('settings'); await openRow(t, 'Phone remote'); await t.pg.waitForSelector('#remoteBox .rcode');
+  const code = (await t.text('#remoteBox .rcode')).replace(/[^0-9]/g, ''); await t.keys('Escape');
+  const tok = (await (await fetch(base + '/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })).json()).token;
+  const AR = /[\u0600-\u06ff]/, tabId = () => t.ev(() => window.IPTV.TABS[window.IPTV.ui.tab].id);
+  const latin = (sel) => t.ev((q) => (document.querySelector(q).innerText.match(/[A-Za-z]{3,}/g) || []).join(' '), sel);
+  check('English by default in the tests', await t.ev(() => window.IPTV.lang === 'en' && document.body.className.indexOf('rtl') < 0));
+  await t.tab('settings'); await openRow(t, 'Language'); await t.pg.waitForSelector('#pick:not(.hidden)');
+  await t.keys('ArrowDown', 'Enter');
+  await t.pg.waitForFunction(() => window.IPTV && window.IPTV.ui && window.IPTV.lang === 'ar' && window.IPTV.ui.screen === 'main');
+  await sleep(400);
+  check('after the switch the page is Arabic and right-to-left', await t.ev(() => document.body.getAttribute('dir') === 'rtl' && document.documentElement.lang === 'ar'));
+  check('it comes back on Settings and nothing started playing', await tabId() === 'settings' && await t.ev(() => window.IPTV.ui.screen === 'main'));
+  check('tabs are in Arabic', AR.test(await t.text('#tabs')) && (await latin('#tabs')) === '');
+  check('first tab is on the right', await t.ev(() => { const e = document.querySelectorAll('#tabs .tab'); return e[0].getBoundingClientRect().left > e[1].getBoundingClientRect().left; }));
+  await t.keys('ArrowDown'); await sleep(100);
+  await t.shot('ar-settings');
+  const left = await latin('#items');
+  check('settings rows are in Arabic (leftover English: ' + left + ')', /^(Language English|English Language)?$/.test(left.replace(/\b(HLS|PIN|Joudify|VLC|Windows|Wi-Fi|Xtream|MPEG-TS)\b/g, '').replace(/\s+/g, ' ').trim()) || left === 'Language');
+  await t.tab('vod'); await sleep(200);
+  const before = await tabId();
+  await t.keys('ArrowLeft'); await sleep(150);
+  check('Left moves to the next section (it is on the left)', before === 'vod' && await tabId() === 'series');
+  await t.keys('ArrowRight'); await sleep(150);
+  check('Right moves back', await tabId() === 'vod');
+  await t.pg.waitForSelector('#items .cell');
+  await t.keys('ArrowDown', 'ArrowLeft'); await sleep(150);
+  check('from the categories, Left enters the list (it is on the left)', await t.ev(() => window.IPTV.ui.zone === 'items'));
+  check('categories pane is on the right of the list', await t.ev(() => document.getElementById('left').getBoundingClientRect().left > document.getElementById('right').getBoundingClientRect().left));
+  await t.keys('ArrowLeft'); await sleep(100);
+  check('in the grid, Left selects the next poster, which is on its left', await t.ev(() => { const A = window.IPTV, c = document.querySelectorAll('#items .cell'); return A.V.viewState().itemSel === 1 && c[1].getBoundingClientRect().left < c[0].getBoundingClientRect().left; }));
+  await t.pg.waitForFunction(() => { const e = document.querySelector('#itemsHead .hinfo'); return e && e.textContent.length > 5; });
+  await t.shot('ar-grid');
+  await t.keys('Enter'); await t.pg.waitForSelector('.detail'); await sleep(500);
+  check('movie page buttons are in Arabic', AR.test(await t.text('.dbtns')) && (await latin('.dbtns')) === '');
+  await t.shot('ar-detail');
+  check('the hint line is in Arabic', AR.test(await t.text('#hint')));
+  await t.keys('Enter'); check('movie plays', await t.playing(0.3));
+  await sleep(300); await t.pg.mouse.move(300, 300); await sleep(400);
+  await t.shot('ar-player');
+  const p0 = await t.ev(() => document.getElementById('video').currentTime);
+  await t.keys('ArrowRight'); await sleep(600);
+  check('in the player Right still seeks forward', await t.ev((p) => document.getElementById('video').currentTime > p, p0));
+  await t.keys('Escape'); await t.pg.waitForSelector('.detail');
+  await t.keys('Escape');
+  await t.ev(() => window.IPTV.askPin('x', {}, () => {})); await sleep(100);
+  check('PIN keypad keeps 1 2 3 from left to right', await t.ev(() => { const k = document.querySelectorAll('.pkey'); return k[0].textContent === '1' && k[0].getBoundingClientRect().left < k[2].getBoundingClientRect().left; }));
+  await t.keys('ArrowRight', 'Enter'); await sleep(100);
+  check('and its arrows are not mirrored', await t.ev(() => document.querySelectorAll('.pdot.on').length === 1));
+  await t.shot('ar-pin');
+  await t.keys('Escape');
+  /* the phone page follows the app's language */
+  const phone = await t.app.evaluate(async ({ BrowserWindow }, url) => {
+    const w = new BrowserWindow({ width: 400, height: 820, show: true, webPreferences: { partition: 'phone-lang' } });
+    await w.loadURL(url).catch(() => {}); return w.id;   // the page reloads itself once for the language
+  }, base + '/#t=' + tok);
+  const ph = (await t.app.windows()).find((w) => w.url().indexOf(base) === 0) || (await t.app.waitForEvent('window'));
+  await ph.waitForFunction(() => document.documentElement.dir === 'rtl' && document.querySelectorAll('#nav button, #nav a, #nav > *').length > 1, null, { timeout: 15000 });
+  check('phone page turns Arabic by itself', AR.test(await ph.innerText('#nav')) && AR.test(await ph.innerText('#typeForm')) && !/[A-Za-z]{3,}/.test(await ph.innerText('#nav')));
+  check('phone arrows keep their sides', await ph.evaluate(() => document.querySelector('.p-left').getBoundingClientRect().left < document.querySelector('.p-right').getBoundingClientRect().left));
+  await t.tab('vod'); await sleep(200);
+  await ph.click('.p-left'); await sleep(400);
+  check('the phone\'s Left arrow moves left on the mirrored screen', await tabId() === 'series');
+  await ph.click('.p-right'); await sleep(300);
+  await ph.screenshot({ path: path.join(__dirname, 'out', 'ar-phone.png') });
+  await t.app.evaluate(({ BrowserWindow }, id) => BrowserWindow.fromId(id).destroy(), phone);
+  check('no page errors in Arabic', t.errors.length === 0);
+  await t.tab('settings'); await openRow(t, 'Language'); await t.pg.waitForSelector('#pick:not(.hidden)');
+  await t.keys('ArrowUp', 'ArrowUp', 'Enter');
+  await t.pg.waitForFunction(() => window.IPTV && window.IPTV.ui && window.IPTV.lang === 'en' && window.IPTV.ui.screen === 'main');
+  check('and back to English', await t.ev(() => !document.body.getAttribute('dir')) && /Settings/.test(await t.text('#tabs')));
+  await t.close();
+};
+
 /* Roles and PINs: own PIN, parent PIN, watch-only profiles, forgotten PIN, the phone. */
 tests.pins = async () => {
   const PORT = 8793, base = 'http://127.0.0.1:' + PORT;
@@ -1062,7 +1152,7 @@ tests.pins = async () => {
   check('Me to Sam needs no PIN', await prof() === 'Sam' && !(await padOpen()));
   await t.tab('settings'); await t.keys('ArrowDown');
   r = await rows();
-  check('watch-only Settings: my profile, switch profile, nothing else', r.length === 3 && /^My profile/.test(r[0]) && /^Switch profile/.test(r[1]) && /managed by Me/.test(r[2]));
+  check('watch-only Settings: my profile, switch profile, language, nothing else', r.length === 4 && /^My profile/.test(r[0]) && /^Switch profile/.test(r[1]) && /managed by Me/.test(r[2]) && /^Language/.test(r[3]));
   await t.shot('settings-watch-only');
   await t.tab('live'); await t.keys('ArrowDown', 'ArrowDown', 'h'); await sleep(150);
   check('watch-only: cannot hide categories or choose what kids see', await t.ev(() => Object.keys(window.IPTV.user.hidden.live).length === 0 && !window.IPTV.canMarkKids()) && await t.pg.locator('.kidb').count() === 0);

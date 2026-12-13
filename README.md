@@ -32,6 +32,12 @@ is never packed into either.
 - The selected movie or series is described in the line above the list (year, length, rating,
   genre, start of the plot). Movie pages and episode lists get the wide backdrop picture when
   the provider has one; episodes show their thumbnail, length and own description.
+- **Trailer** button on movie and series pages that have one (key **T**; red button on the TV).
+  On the PC it opens YouTube in a small window of its own (Esc closes it); on the TV it opens
+  the TV's YouTube app (the TV closes Joudify meanwhile: open it again afterwards). Not offered in a kid profile.
+- **Arabic or English**: Settings > Language (also a button on the sign-in screen). Arabic turns
+  the screens right-to-left; Left and Right then follow what is on screen. The player keeps its
+  usual sides (Right is always forward). The phone remote page follows the same language.
   Search results and favorites use the same poster view.
 - Recently watched list (Favorites > Recently watched) and resume for movies and episodes.
   The position is saved every few seconds, so closing the app mid-video (without Back) loses

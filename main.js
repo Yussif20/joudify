@@ -61,7 +61,8 @@ function createWindow() {
     if (input.key === 'F12' && !app.isPackaged) win.webContents.toggleDevTools();
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  // the page may reload itself (language change) but never go anywhere else
+  win.webContents.on('will-navigate', (e, url) => { if (url !== win.webContents.getURL()) e.preventDefault(); });
   win.on('enter-full-screen', () => win.webContents.send('fullscreen', true));
   win.on('leave-full-screen', () => win.webContents.send('fullscreen', false));
   win.on('close', () => { saveState(); try { win.webContents.session.flushStorageData(); } catch (e) {} });
@@ -109,6 +110,30 @@ ipcMain.handle('vault-set', (event, str) => {
     fs.writeFileSync(vaultFile(), Buffer.concat([Buffer.from([enc ? 1 : 0]), body]));
     return true;
   } catch (e) { return false; }
+});
+// A trailer is a YouTube page in its own small window with its own storage: it shares nothing
+// with the app's page, cannot open further windows and cannot leave YouTube / Google.
+let trailerWin = null;
+ipcMain.handle('trailer', (event, id) => {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(String(id)) || !win) return false;
+  if (TEST) return true;
+  if (trailerWin) { trailerWin.destroy(); trailerWin = null; }
+  const t = trailerWin = new BrowserWindow({
+    parent: win, width: 1100, height: 700, minWidth: 480, minHeight: 320, backgroundColor: '#000000', title: 'Trailer',
+    autoHideMenuBar: true, icon: path.join(__dirname, 'app', 'icon.png'),
+    webPreferences: { partition: 'persist:trailer', contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  t.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  t.webContents.on('will-navigate', (e, url) => {
+    let h = '';
+    try { h = new URL(url).hostname; } catch (err) {}
+    if (!/(^|\.)(youtube\.com|google\.com|youtube-nocookie\.com)$/.test(h)) e.preventDefault();
+  });
+  t.webContents.session.setPermissionRequestHandler((wc, permission, cb) => cb(permission === 'fullscreen'));
+  t.webContents.on('before-input-event', (e, input) => { if (input.type === 'keyDown' && input.key === 'Escape' && !t.isFullScreen()) t.close(); });
+  t.on('closed', () => { if (trailerWin === t) trailerWin = null; if (win) win.focus(); });
+  t.loadURL('https://www.youtube.com/watch?v=' + id).catch(() => {});
+  return true;
 });
 ipcMain.handle('toggle-fullscreen', () => { if (win) win.setFullScreen(!win.isFullScreen()); });
 

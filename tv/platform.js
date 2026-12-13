@@ -4,6 +4,7 @@
    window controls. `npm run tv` copies this file into the TV app as platform.js. */
 (function () {
   'use strict';
+  var T = window.IPTV.t;
   var A = window.IPTV = window.IPTV || {};
 
   /* Phone remote. A TV app cannot listen on the network, so the JS service packed with the app
@@ -49,7 +50,7 @@
         if (onCall) onCall(o.call);
       } else if (cfg.enabled) {
         /* the service is not there (yet), or it stopped: try again a few times */
-        info = blank(retries >= 5 ? 'The phone remote could not start on this TV' : '');
+        info = blank(retries >= 5 ? T('The phone remote could not start on this TV') : '');
         tell();
         if (retries++ < 5) { clearTimeout(retryTimer); retryTimer = setTimeout(open, 3000); }
       }
@@ -98,10 +99,18 @@
   A.plat = {
     name: 'tv',
     deviceName: 'TV',
+    /* a trailer opens in the TV's own YouTube app; Back there returns to Joudify */
+    trailer: hasBus ? function (id) {
+      var l = later(), b;
+      try { b = new window.PalmServiceBridge(); } catch (e) { l.resolve(false); return l; }
+      b.onservicecallback = function (s) { var o = null; try { o = JSON.parse(s); } catch (e) {} l.resolve(!!(o && o.returnValue)); };
+      b.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id: 'youtube.leanback.v4', params: { contentTarget: 'https://www.youtube.com/tv?v=' + id } }));
+      return l;
+    } : null,
     hasRemote: !!hasBus,     /* phone remote over the home network (tv/service, app/remote.js) */
     remote: hasBus ? lunaRemote() : null,
     remoteKeys: { back: 461 },
-    remoteNote: 'The phone remote works while Joudify is open on the TV.',
+    remoteNote: T('The phone remote works while Joudify is open on the TV.'),
     clickOpens: false,       /* Magic Remote pointer: first click selects, second opens */
     hasVolume: false,        /* the TV has its own volume keys */
     hasExternal: false,
@@ -117,9 +126,9 @@
     formats: ['m3u8', 'ts'],
     /* no fav / hide / audio / subs / kid: the hints then name the colour buttons */
     label: { page: 'CH + / -', back: 'Back', ok: 'OK' },
-    favHelp: 'Press the yellow button on any channel, movie or series to add it.',
+    favHelp: T('Press the yellow button on any channel, movie or series to add it.'),
     tabsHint: '',
-    cantPlay: 'This TV cannot play this video format.',
+    cantPlay: T('This TV cannot play this video format.'),
 
     /* remote keys already are the app keys; INFO opens the stream info */
     mapKey: function (k) { return k === 457 ? A.K.INFO : k; },

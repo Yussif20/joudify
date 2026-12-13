@@ -2,6 +2,7 @@
    the downloading, this file is the Downloads tab, the buttons and the local playback hook. */
 (function () {
   'use strict';
+  var T = window.IPTV.t;
   var A = window.IPTV, P = A.plat, K = A.K, ui = A.ui, V = A.V;
   var D = { items: [], byKey: {}, dir: '', free: 0, hold: false, want: false };
   if (!P.hasDownloads) return;
@@ -18,12 +19,12 @@
   function size(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1048576)) + ' MB'; }
   function pct(r) { return r.size ? Math.floor(r.got * 100 / r.size) + '%' : size(r.got); }
   function status(r) {
-    if (r.state === 'done') return 'Downloaded  ·  ' + size(r.size);
-    if (r.state === 'active') return 'Downloading ' + pct(r) + (r.size ? ' of ' + size(r.size) : '');
-    if (r.state === 'queued') return D.hold ? 'Waiting (paused while you watch)' : 'Waiting';
-    if (r.state === 'paused') return 'Paused  ·  ' + pct(r);
-    if (r.state === 'missing') return 'The file is missing';
-    return 'Failed: ' + (r.err || 'error');
+    if (r.state === 'done') return T('Downloaded  ·  ') + size(r.size);
+    if (r.state === 'active') return T('Downloading ') + pct(r) + (r.size ? T(' of ') + size(r.size) : '');
+    if (r.state === 'queued') return D.hold ? T('Waiting (paused while you watch)') : T('Waiting');
+    if (r.state === 'paused') return T('Paused  ·  ') + pct(r);
+    if (r.state === 'missing') return T('The file is missing');
+    return T('Failed: ') + (r.err || 'error');
   }
   /* in a kid profile: only downloads of things she is allowed to watch */
   function kidAllows(it) {
@@ -72,7 +73,7 @@
     P.dl.start({ url: A.remoteUrl(it, 'file'), key: key(it), item: c, title: it.n, sub: it.st || '', ext: extOf(it) });
   }
   function confirmDelete(r) {
-    A.pick('Delete "' + r.title + '"?', ['Delete the download', 'Keep it'], function (i) { if (i === 0) P.dl.remove(r.id); });
+    A.pick(T('Delete "') + r.title + '"?', [T('Delete the download'), T('Keep it')], function (i) { if (i === 0) P.dl.remove(r.id); });
   }
   function playRow(row) {
     var rows = V.viewItems(), list = [], idx = 0, i, o, k;
@@ -87,10 +88,10 @@
   }
   function menu(r, row) {
     var o, s = r.state;
-    if (s === 'done') o = row ? ['Play', 'Delete the download'] : ['Delete the download', 'Keep it'];
-    else if (s === 'active' || s === 'queued') o = ['Pause', 'Cancel and delete'];
-    else if (s === 'missing') o = ['Remove from the list'];
-    else o = ['Resume', 'Delete'];
+    if (s === 'done') o = row ? [T('Play'), T('Delete the download')] : [T('Delete the download'), T('Keep it')];
+    else if (s === 'active' || s === 'queued') o = [T('Pause'), T('Cancel and delete')];
+    else if (s === 'missing') o = [T('Remove from the list')];
+    else o = [T('Resume'), T('Delete')];
     A.pick(r.title, o, function (i) {
       if (s === 'done') { if (row && i === 0) playRow(row); else if (i === (row ? 1 : 0)) P.dl.remove(r.id); }
       else if (i === 0 && (s === 'active' || s === 'queued')) P.dl.pause(r.id);
@@ -117,7 +118,7 @@
 
   A.dlRows = function () {
     var out = [], i, r;
-    if (A.offline) out.push({ set: 'online', dl: true, n: 'Try to connect again', v: 'You are offline' });
+    if (A.offline) out.push({ set: 'online', dl: true, n: T('Try to connect again'), v: T('You are offline') });
     for (i = 0; i < D.items.length; i++) {
       r = D.items[i];
       if (A.isKid() && (r.state !== 'done' || !kidAllows(r.item))) continue;
@@ -125,10 +126,10 @@
     }
     return out;
   };
-  A.dlHead = function () { return (D.items.length ? '  ·  ' + D.items.length : '') + (D.free && !A.isKid() ? '  ·  free space ' + size(D.free) : ''); };
+  A.dlHead = function () { return (D.items.length ? '  ·  ' + D.items.length : '') + (D.free && !A.isKid() ? T('  ·  free space ') + size(D.free) : ''); };
   A.dlHint = function () {
     var L = P.label;
-    return '<b>' + (L.ok || 'OK') + '</b> play / pause or resume  ·  <b>Del</b> delete  ·  <b>' + (L.back || 'Back') + '</b>';
+    return '<b>' + (L.ok || 'OK') + T('</b> play / pause or resume  ·  <b>Del</b> delete  ·  <b>') + (L.back || 'Back') + '</b>';
   };
   A.dlActivate = function (row) {
     if (row.set === 'online') return A.goOnline();
@@ -141,9 +142,9 @@
     var r = recOf(it);
     if (it && it.dl) { if (it.dl.id && !A.isKid()) menu(it.dl, it); return; }
     if (r) return menu(r, null);
-    if (!canDl(it)) { if (it && !A.isKid()) A.toast('This cannot be downloaded'); return; }
+    if (!canDl(it)) { if (it && !A.isKid()) A.toast(T('This cannot be downloaded')); return; }
     start(it);
-    A.toast('Download started: ' + it.n);
+    A.toast(T('Download started: ') + it.n);
   };
   A.dlKey = function (k, it) {
     if (!it) return false;
@@ -157,12 +158,12 @@
   A.dlSeason = function (sub) {
     var list = V.viewItems(), n = 0, i;
     for (i = 0; i < list.length; i++) if (canDl(list[i]) && !recOf(list[i])) { start(list[i]); n++; }
-    A.toast(n ? n + ' episode' + (n > 1 ? 's' : '') + ' added to downloads' : 'These episodes are already in downloads');
+    A.toast(n ? n + T(' episode') + (n > 1 ? 's' : '') + T(' added to downloads') : T('These episodes are already in downloads'));
   };
   A.dlSeasonBtn = function (sub) {
     var c = sub.cats && sub.cats[sub.catSel];
     if (A.isKid() || A.offline || !sub.items || !sub.items.length) return '';
-    return '<span class="sfav" data-dls="1">&#8681; ' + (c && c.id !== '*' ? 'Download this season' : 'Download all episodes') + '</span>';
+    return '<span class="sfav" data-dls="1">&#8681; ' + (c && c.id !== '*' ? T('Download this season') : T('Download all episodes')) + '</span>';
   };
   A.dlMark = function (it) {
     var r, s;
@@ -170,18 +171,18 @@
     r = recOf(it);
     if (!r && !canDl(it)) return '';
     s = r ? r.state : '';
-    return '<span class="dlb' + (s ? ' on st-' + s : '') + '" data-dlb="1" title="' + (r ? A.esc(status(r)) : 'Download (' + P.label.dl + ')') + '">' +
+    return '<span class="dlb' + (s ? ' on st-' + s : '') + '" data-dlb="1" title="' + (r ? A.esc(status(r)) : T('Download (') + P.label.dl + ')') + '">' +
       (s === 'done' ? '&#10003;' : s === 'active' ? '&#8595;' : s === 'error' || s === 'missing' ? '!' : s ? '&#8230;' : '&#8681;') + '</span>';
   };
   A.dlButton = function (sub, out) {
     var r = recOf(sub.item);
     if (!r && !canDl(sub.item)) return;
-    out.push({ act: 'dl', n: !r ? 'Download' : r.state === 'done' ? 'Downloaded (delete)' : r.state === 'active' ? 'Downloading...' : status(r) });
+    out.push({ act: 'dl', n: !r ? T('Download') : r.state === 'done' ? T('Downloaded (delete)') : r.state === 'active' ? T('Downloading...') : status(r) });
   };
   A.dlSettings = function (rows) {
-    rows.push({ set: 'dlPause', n: 'Pause downloads while watching', v: A.settings.dlPause !== false ? 'On' : 'Off' });
-    rows.push({ set: 'dlDir', n: 'Download folder (for new downloads)', v: D.dir });
-    rows.push({ set: 'dlShow', n: 'Open the download folder', v: '' });
+    rows.push({ set: 'dlPause', n: T('Pause downloads while watching'), v: A.settings.dlPause !== false ? T('On') : T('Off') });
+    rows.push({ set: 'dlDir', n: T('Download folder (for new downloads)'), v: D.dir });
+    rows.push({ set: 'dlShow', n: T('Open the download folder'), v: '' });
   };
   A.dlSetting = function (row) {
     if (row.set === 'dlPause') { A.settings.dlPause = A.settings.dlPause === false; return true; }

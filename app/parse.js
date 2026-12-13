@@ -37,6 +37,7 @@
       if (/^(19|20)\d\d$/.test(y)) it.y = y;
       b = r.backdrop_path instanceof Array ? r.backdrop_path[0] : r.backdrop_path;
       if (b && typeof b === 'string') it.b = b;
+      if (r.youtube_trailer) it.tr = String(r.youtube_trailer).slice(0, 120);
     }
     return it;
   }

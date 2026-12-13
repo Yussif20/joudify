@@ -305,6 +305,7 @@ body.noleft #left { display: none; }
 .row.sel.foc .favb.on, .row.sel.foc .star { color: #fff3c4; }
 .sfav, .skid { display: inline-block; margin-right: 1vw; padding: 0 1.2vw; border-radius: 5vh; background: #2a2046; color: #e6defa; cursor: pointer; transition: background-color .15s, color .15s; }
 .sfav.on { color: #ffd76a; }
+.k-r { color: #ff6b81; }
 .skid.on { color: #4ade80; }
 .sfav:hover, .skid:hover { background: #ec4899; color: #fff; }
 
@@ -416,3 +417,34 @@ body.nomotion .pkey { transition: none; }
 .raddr { font-size: 3.6vh; font-weight: 500; color: #b79cff; }
 .rcode { font-size: 6vh; font-weight: 600; letter-spacing: .12em; color: #fff; }
 .rerr { color: #ff6b81; }
+
+/* ---------- Arabic: right-to-left ----------
+   body.rtl + dir="rtl" (lang.js). Flex rows mirror by themselves; these rules move the gaps
+   and corner badges to the other side. The player and the PIN keypad stay left-to-right. */
+.rtl #loginLogo { margin-right: 0; margin-left: .5em; }
+.rtl .mini { padding: 1vh 1vw 1vh 0; }
+.rtl #fServer, .rtl #fUser, .rtl #fPass, .rtl #fUrl { direction: ltr; text-align: left; }
+.rtl #backShade { background: linear-gradient(270deg, rgba(18,13,31,.94) 0%, rgba(18,13,31,.74) 45%, rgba(18,13,31,.5) 100%); }
+.rtl #brand { margin-right: 0; margin-left: 1.2vw; }
+.rtl #brand img { margin-right: 0; margin-left: .8vw; }
+.rtl #backBtn { margin-right: 0; margin-left: 1vw; }
+.rtl .tab { margin-right: 0; margin-left: .3vw; }
+.rtl #left { margin-right: 0; margin-left: 1.5vw; }
+.rtl .row .nm { text-align: right; }
+.rtl .row img, .rtl .row .noimg { margin-right: 0; margin-left: 1vw; }
+.rtl .edur, .rtl .star, .rtl .badge, .rtl .val, .rtl .row .favb, .rtl .row .dlb { margin-left: 0; margin-right: 1vw; }
+.rtl .row .kidb { margin-left: 0; margin-right: .6vw; }
+.rtl .hinfo { margin-left: 0; margin-right: 2vw; }
+.rtl .hplot { margin-left: 0; margin-right: 1.2vw; }
+.rtl .no { margin-right: 0; margin-left: .8vw; text-align: left; }
+.rtl #strip b { margin-right: 0; margin-left: .5vw; }
+.rtl .rate, .rtl .ctype { left: auto; right: .6vh; }
+.rtl .cell .favb, .rtl .cell .kidb { right: auto; left: .6vh; }
+.rtl .dposter { margin-right: 0; margin-left: 2.5vw; }
+.rtl .dbtn { margin: 0 0 1vh 1vw; }
+.rtl .sfav, .rtl .skid { margin-right: 0; margin-left: 1vw; }
+.rtl #profBtn { margin-right: 0; margin-left: .8vw; }
+.rtl .hrow b { padding-right: 0; padding-left: 1vw; }
+.rtl .rqr { margin-right: 0; margin-left: 4vw; }
+.rtl #player, .rtl #pinKeys, .rtl #pinDots, .rtl #num { direction: ltr; }
+.rtl #pmenu, .rtl #pmsg, .rtl #osdHint { direction: rtl; }
