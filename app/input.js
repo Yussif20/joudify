@@ -89,7 +89,7 @@
 
   function openSeries(it) {
     var sub = {
-      kind: 'episodes', title: it.n, item: it, info: null, loading: true,
+      kind: 'episodes', title: it.n, item: it, info: A.listInfo(it), loading: true,
       cats: [{ id: '*', name: 'All seasons' }], catSel: 0, catTop: 0, all: [], items: [], itemSel: 0, itemTop: 0
     };
     ui.sub = sub; ui.zone = 'items'; V.render();
@@ -98,7 +98,7 @@
       if (ui.sub !== sub) return;
       sub.loading = false;
       if (err) { A.toast(err); A.touch(); V.render(); return; }
-      sub.info = d.info; sub.all = d.episodes;
+      sub.info = d.info; sub.all = d.episodes; sub.thumbs = d.thumbs;
       for (i = 0; i < d.seasons.length; i++) sub.cats.push({ id: d.seasons[i], name: 'Season ' + d.seasons[i] });
       V.buildSubItems(sub);
       /* start on the episode watched most recently */

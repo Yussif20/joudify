@@ -29,6 +29,9 @@ is never packed into either.
 - Sources: Xtream Codes (server, username, password) or an M3U playlist by address or from a file.
 - Now / next programme for live channels (Xtream accounts).
 - Movies and series as a poster grid with a details page (switch to a plain list in Settings).
+- The selected movie or series is described in the line above the list (year, length, rating,
+  genre, start of the plot). Movie pages and episode lists get the wide backdrop picture when
+  the provider has one; episodes show their thumbnail, length and own description.
   Search results and favorites use the same poster view.
 - Recently watched list (Favorites > Recently watched) and resume for movies and episodes.
   The position is saved every few seconds, so closing the app mid-video (without Back) loses

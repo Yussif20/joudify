@@ -142,6 +142,15 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
   the device on screen, `switchDevice()` (the page's Switch button) offers every Joudify found.
   `node test/run.js tvremote` runs the TV build + the real service under Node with a stand-in
   luna bus (`test/fake-webos`, `test/luna-shim.js`).
+- Provider extras (Xtream): `parse.js` keeps a series' short plot / genre / year / backdrop from
+  the list (`p`, `g`, `y`, `b`; `A.listInfo`), so they show with no request; bump `LIST_V` in
+  sources.js whenever parse.js keeps more, or saved lists never get the new fields. The line
+  next to the list title (`headInfo` in views.js) describes the selected item: series from the
+  list, movies from `get_vod_info` asked after 700 ms of rest (cache of 300). `#backdrop` is set
+  by `render()` from `sub.info.back` (detail and episodes views only). Episodes carry `th`
+  (thumbnail), `d`, `p` for the list only; `A.itemCopy` drops them. `node tools/probe.js`
+  reports what a provider really sends (field fill rates, image sizes) with the login removed;
+  it reads the login from the TV's config.js itself: never print that file or the raw answers.
 - Lists: `loadType` reads IndexedDB first, else downloads in the worker; cache is refreshed
   in the background after 12 h. M3U playlists fill all three types from one download.
 - Live playback: tries the saved format (HLS or MPEG-TS). If it never starts, tries the other

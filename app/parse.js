@@ -20,7 +20,7 @@
 
   function norm(type, r, pos) {
     if (!r) return null;
-    var id = type === 'series' ? r.series_id : r.stream_id, it;
+    var id = type === 'series' ? r.series_id : r.stream_id, it, y, b;
     if (id == null) return null;
     it = {
       t: type, id: id, n: String(r.name || r.title || ('#' + id)),
@@ -29,6 +29,15 @@
     };
     if (type === 'live') it.m = parseInt(r.num, 10) || pos;
     else if (r.rating && parseFloat(r.rating) > 0) it.r = String(Math.round(parseFloat(r.rating) * 10) / 10);
+    /* a series list already carries its description: kept short, there can be 15,000 of them */
+    if (type === 'series') {
+      if (r.plot) it.p = String(r.plot).slice(0, 220);
+      if (r.genre) it.g = String(r.genre).slice(0, 40);
+      y = String(r.releaseDate || r.release_date || r.year || '').slice(0, 4);
+      if (/^(19|20)\d\d$/.test(y)) it.y = y;
+      b = r.backdrop_path instanceof Array ? r.backdrop_path[0] : r.backdrop_path;
+      if (b && typeof b === 'string') it.b = b;
+    }
     return it;
   }
 

@@ -19,7 +19,7 @@ function lists(user) {
   o.vodCats = [{ category_id: '50', category_name: 'Action' }, { category_id: '51', category_name: 'Drama' }];
   for (i = 1; i <= 30; i++) o.vod.push({ stream_id: 2000 + i, name: 'Movie ' + i, category_id: i % 2 ? '50' : '51', stream_icon: '', rating: '7.' + (i % 10), container_extension: 'webm' });
   o.serCats = [{ category_id: '70', category_name: 'Shows' }];
-  o.series = [{ series_id: 300, name: 'Test Show', category_id: '70', cover: '', plot: 'A show about tests.' }];
+  o.series = [{ series_id: 300, name: 'Test Show', category_id: '70', cover: '', plot: 'A show about tests.', genre: 'Comedy', releaseDate: '2020-01-01', rating: '8.1', backdrop_path: ['BACK/img/back300.png'] }];
   return o;
 }
 var PASS = { user: 'p@ss/1', user2: 'pass2' };
@@ -46,16 +46,16 @@ function handle(req, res) {
     else if (a === 'get_vod_categories') out = L.vodCats;
     else if (a === 'get_vod_streams') out = state.posters ? L.vod.map(function (v) { v.stream_icon = 'http://' + req.headers.host + '/img/' + v.stream_id + '.png'; return v; }) : L.vod;
     else if (a === 'get_series_categories') out = L.serCats;
-    else if (a === 'get_series') out = L.series;
+    else if (a === 'get_series') out = L.series.map(function (v) { var c = {}, k; for (k in v) c[k] = v[k]; if (c.backdrop_path) c.backdrop_path = [c.backdrop_path[0].replace('BACK', 'http://' + req.headers.host)]; return c; });
     else if (a === 'get_series_info') out = {
-      info: { name: 'Test Show', plot: 'A show about tests.', cast: 'Ann, Bob', genre: 'Comedy', releaseDate: '2020-01-01', rating: '8.1' },
+      info: { name: 'Test Show', plot: 'A show about tests.', cast: 'Ann, Bob', genre: 'Comedy', releaseDate: '2020-01-01', rating: '8.1', backdrop_path: ['http://' + req.headers.host + '/img/back300.png'] },
       episodes: {
         '2': [{ id: 9003, title: 'Third', episode_num: 1, container_extension: 'webm' }],
-        '1': [{ id: 9001, title: 'Pilot', episode_num: 1, container_extension: 'webm' }, { id: 9002, title: 'Second', episode_num: 2, container_extension: 'webm' }]
+        '1': [{ id: 9001, title: 'Pilot', episode_num: 1, container_extension: 'webm', info: { movie_image: 'http://' + req.headers.host + '/img/ep9001.png', duration_secs: 2446 } }, { id: 9002, title: 'Second', episode_num: 2, container_extension: 'webm', info: { movie_image: null, plot: 'The second episode.', duration_secs: 3700 } }]
       }
     };
     else if (a === 'get_vod_info') out = {
-      info: { plot: 'Plot of movie ' + u.query.vod_id, releasedate: '2021-05-04', rating: '7.5', duration: '01:32:00', cast: 'Ann, Bob', genre: 'Action', director: 'Cy' },
+      info: { plot: 'Plot of movie ' + u.query.vod_id, releasedate: '2021-05-04', rating: '7.5', duration: '01:32:00', cast: 'Ann, Bob', genre: 'Action', director: 'Cy', backdrop_path: ['http://' + req.headers.host + '/img/back' + u.query.vod_id + '.png'] },
       movie_data: { stream_id: +u.query.vod_id, container_extension: 'webm' }
     };
     else if (a === 'get_short_epg') {

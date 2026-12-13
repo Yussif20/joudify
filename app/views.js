@@ -200,17 +200,19 @@
       (type && c.id !== '*' && A.canMarkKids() ? '<span class="kidb' + (A.kidCatMarked(type, c.id) ? ' on' : '') + '" data-kid="1" title="Kid profile: whole category">&#9786;</span>' : '') + '</div>';
   }
   function itemRow(it, i, mixed, nums) {
-    var img = A.imgUrl(it.i);
+    var img = A.imgUrl(it.i), ep = false;
     if (it.set || it.act) {
       return '<div class="row' + (it.set === 'info' ? ' info' : '') + '" data-i="' + i + '"><span class="nm" dir="auto">' +
         esc(it.n) + '</span><span class="val">' + esc(it.v || '') + '</span></div>';
     }
-    return '<div class="row" data-i="' + i + '">' +
+    if (it.t === 'episode' && ui.sub && ui.sub.thumbs) { ep = true; img = A.imgUrl(it.th); }
+    return '<div class="row' + (ep ? ' ep' : '') + '" data-i="' + i + '">' +
       (nums && it.m ? '<span class="no">' + esc(it.m) + '</span>' : '') +
       (img ? '<img src="' + esc(img) + '">' : '<span class="noimg"></span>') +
       '<span class="nm" dir="auto">' + esc(it.st && mixed ? it.st + '  ·  ' + it.n : it.n) + '</span>' +
       (mixed ? '<span class="badge">' + TYPE_LABEL[it.t] + '</span>' : '') +
       (it.t === 'episode' || A.isKid() ? '' : '<span class="favb' + (A.isFav(it) ? ' on star' : '') + '" data-fav="1" title="Favorite">&#9733;</span>' + (A.canMarkKids() ? '<span class="kidb' + (A.kidMarked(it) ? ' on' : '') + '" data-kid="1" title="Kid profile">&#9786;</span>' : '') + '') +
+      (it.t === 'episode' && it.d && ui.sub ? '<span class="edur">' + esc(it.d) + '</span>' : '') +
       (A.dlMark ? A.dlMark(it) : '') + '</div>';
   }
   function cell(it, i, mixed) {
@@ -288,6 +290,51 @@
     return ok + ' select  ·  ' + bk;
   }
 
+  /* ---------- wide picture behind a movie page / episode list ---------- */
+  var backNow = '';
+  function setBackdrop(u) {
+    var im = $('backImg');
+    u = u || '';
+    if (u === backNow) return;
+    backNow = u;
+    im.className = ''; im.style.visibility = '';
+    show($('backdrop'), !!u);
+    if (!u) { im.removeAttribute('src'); return; }
+    im.onload = function () { if (backNow === u) im.className = 'on'; };
+    im.src = u;
+  }
+
+  /* ---------- the selected movie or series, in one line next to the list title ---------- */
+  var headFor = null, headTimer = null;
+  function infoLine(info) {
+    var m = metaLine(info);
+    /* the description is its own box, so a right-to-left one is cut at its end, not its start */
+    return (m ? '<b>' + m + '</b>' : '') + '<span class="hplot" dir="auto">' + esc((info.plot || '').slice(0, 200)) + '</span>';
+  }
+  function headInfo(it) {
+    var info = null;
+    clearTimeout(headTimer); headFor = null;
+    if (!it || A.isKid() || A.offline) return '';
+    if (it.t === 'series') info = A.listInfo(it);
+    else if (it.t === 'vod' && !it.u && A.isXtream()) {
+      info = A.vodInfoPeek(it);
+      if (!info) {
+        /* asked only once the selection has rested on it */
+        headFor = it;
+        headTimer = setTimeout(function () {
+          A.vodInfo(it, function (inf) {
+            var el;
+            if (headFor !== it || ui.screen !== 'main' || ui.sub) return;
+            el = $('itemsHead').querySelector('.hinfo');
+            if (el) setHtml(el, infoLine(inf));
+          });
+        }, 700);
+        return '<span class="hinfo"></span>';
+      }
+    }
+    return info ? '<span class="hinfo">' + infoLine(info) + '</span>' : '';
+  }
+
   /* ---------- EPG / series info strip above the list ---------- */
   var stripFor = null, epgTimer = null;
   function epgHtml(list) {
@@ -297,13 +344,15 @@
       (e.next ? '<span class="sep"></span><b>Next</b> ' + esc(e.next.title) + ' <span class="dimtxt">' + A.clock(e.next.s) + '</span>' : '');
   }
   function updateStrip(id) {
-    var el = $('strip'), sub = ui.sub, it, cached;
+    var el = $('strip'), sub = ui.sub, it, cached, ep;
     if (sub && sub.kind === 'episodes' && sub.info) {
       show(el, true); el.className = 'tall'; stripFor = null;
+      /* the selected episode's own description when it has one, else the series' */
+      ep = ui.zone === 'items' ? sub.items[sub.itemSel] : null;
       setHtml(el, '<div class="smeta"><span class="sfav' + (A.isFav(sub.item) ? ' on' : '') + '" data-fav="1">&#9733; ' +
         (A.isFav(sub.item) ? 'In favorites' : 'Add series to favorites') + '</span>' +
         (A.canMarkKids() ? '<span class="skid' + (A.kidMarked(sub.item) ? ' on' : '') + '" data-kid="1">&#9786; ' + esc(A.kidLabel(sub.item)) + '</span>' : '') +
-        (A.dlSeasonBtn ? A.dlSeasonBtn(sub) : '') + metaLine(sub.info) + '</div><div class="splot" dir="auto">' + esc(sub.info.plot || '') + '</div>');
+        (A.dlSeasonBtn ? A.dlSeasonBtn(sub) : '') + metaLine(sub.info) + '</div><div class="splot" dir="auto">' + esc(ep && ep.p ? ep.p : (sub.info.plot || '')) + '</div>');
       return;
     }
     if (!epgOn(id)) { show(el, false); stripFor = null; clearTimeout(epgTimer); return; }
@@ -366,7 +415,7 @@
 
   function render() {
     if (ui.screen !== 'main') return;
-    var id = curTab(), s = ui.st[id], cs = catState(), h = '', i, top, end, list, vs, cat, mixed, head, k = subKind();
+    var id = curTab(), s = ui.st[id], cs = catState(), h = '', i, top, end, list, vs, cat, mixed, head, k = subKind(), it;
 
     for (i = 0; i < A.TABS.length; i++) {
       h += '<div class="tab' + (i === ui.tab ? ' cur' : '') + (ui.zone === 'tabs' && i === ui.tab ? ' foc' : '') +
@@ -396,7 +445,9 @@
     else if (id === 'settings') head = 'Settings';
     else if (kidTab(id) || id === 'dl') head = A.TABS[ui.tab].name + (id === 'dl' && A.dlHead ? A.dlHead() : (list.length ? '  ·  ' + list.length : ''));
     else head = (cat ? cat.name : '') + (list.length ? '  ·  ' + list.length : '');
-    $('itemsHead').textContent = head;
+    it = !ui.sub && ui.zone === 'items' ? list[vs.itemSel] : null;
+    setHtml($('itemsHead'), '<span class="htitle" dir="auto">' + esc(head) + '</span>' + headInfo(it));
+    setBackdrop((k === 'detail' || k === 'episodes') && ui.sub.info ? ui.sub.info.back : '');
 
     updateStrip(id);
     renderItems(id, list, vs, mixed);

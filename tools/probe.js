@@ -108,6 +108,15 @@ async function image(u) {
   } catch (e) { o.error = clean(e.name === 'TimeoutError' ? 'timeout' : e.message); }
   return o;
 }
+/* the folder part of an address, host and file name removed: shows whether a size is in the path */
+function shape(u) {
+  try { const p = new URL(u); return clean(hostKind(u) + ' ' + p.pathname.replace(/[^/]+$/, '<file>') + (p.search ? '?<query>' : '')); } catch (e) { return 'bad'; }
+}
+function shapes(list, key) {
+  const out = {};
+  for (const x of list) { const v = x && x[key]; if (typeof v === 'string' && /^https?:/i.test(v)) { const k = shape(v); out[k] = (out[k] || 0) + 1; } }
+  return Object.keys(out).sort((a, b) => out[b] - out[a]).slice(0, 6).map((k) => out[k] + ' x ' + k);
+}
 async function images(list, key, n) {
   const urls = spread(list.filter((x) => x && typeof x[key] === 'string' && /^https?:\/\//i.test(x[key])), n).map((x) => x[key]);
   return Promise.all(urls.map(image));
@@ -143,6 +152,7 @@ async function images(list, key, n) {
   }
   R.movieDetails = { asked: 8, withInfo: mInfo.length, info: fields(mInfo), movie_data: fields(mData) };
   R.images.movieBackdrops = await images(backs, 'u', 3);
+  R.paths = { moviePosters: shapes(vod, 'stream_icon'), seriesCovers: shapes(series, 'cover'), seriesBackdrops: shapes(series.map((x) => ({ u: Array.isArray(x.backdrop_path) ? x.backdrop_path[0] : x.backdrop_path })), 'u'), movieBackdrops: shapes(backs, 'u') };
 
   /* details of a few series */
   const sInfo = [], seasons = [], eps = [], epInfo = [];
@@ -156,6 +166,7 @@ async function images(list, key, n) {
   R.seriesDetails = { asked: 6, withInfo: sInfo.length, info: fields(sInfo), seasons: fields(seasons), episodes: { count: eps.length, fields: fields(eps), info: fields(epInfo) } };
   R.images.episodeThumbs = await images(epInfo, 'movie_image', 6);
   R.images.seasonCovers = await images(seasons, 'cover', 3);
+  R.paths.episodeThumbs = shapes(epInfo, 'movie_image');
 
   /* TV guide */
   const withEpg = live.filter((c) => filled(c.epg_channel_id));

@@ -16,7 +16,9 @@
   A.gen = 0;                       /* bumped on account switch / reload; stale replies are dropped */
   A.data = { live: null, vod: null, series: null };
   A.onRefresh = null;              /* set by views: a list was refreshed in the background */
-  var waiters = {}, m3uWait = null, epgCache = {}, infoCache = {};
+  var waiters = {}, m3uWait = null, epgCache = {}, infoCache = {}, infoKeys = [];
+  /* bumped when parse.js keeps more of a list: an older saved list is shown, then replaced */
+  var LIST_V = 2;
 
   A.isXtream = function () { return !!A.account && A.account.kind !== 'm3u'; };
   A.loading = function (type) { return !!waiters[type]; };
@@ -141,7 +143,7 @@
     });
   }
   A.storeM3u = function (acc, all) {
-    for (var i = 0; i < TYPES.length; i++) cachePut(acc.id + ':' + TYPES[i], { at: Date.now(), d: all[TYPES[i]] });
+    for (var i = 0; i < TYPES.length; i++) cachePut(acc.id + ':' + TYPES[i], { at: Date.now(), v: LIST_V, d: all[TYPES[i]] });
   };
   A.parseM3u = function (job, cb) { runJob(job, cb); };
 
@@ -163,11 +165,11 @@
       if (gen !== A.gen) return;
       if (rec && rec.d && rec.d.items) {
         done(null, rec.d);
-        if (Date.now() - rec.at > MAX_AGE && !acc.file) refresh(acc, type, gen);
+        if ((Date.now() - rec.at > MAX_AGE || rec.v !== LIST_V) && !acc.file) refresh(acc, type, gen);
         return;
       }
       fetchType(acc, type, function (err, d, stored) {
-        if (!err && !stored && gen === A.gen) cachePut(key, { at: Date.now(), d: d });
+        if (!err && !stored && gen === A.gen) cachePut(key, { at: Date.now(), v: LIST_V, d: d });
         done(err, d);
       });
     });
@@ -175,7 +177,7 @@
   function refresh(acc, type, gen) {
     fetchType(acc, type, function (err, d, stored) {
       if (err || gen !== A.gen) return;
-      if (!stored) cachePut(acc.id + ':' + type, { at: Date.now(), d: d });
+      if (!stored) cachePut(acc.id + ':' + type, { at: Date.now(), v: LIST_V, d: d });
       A.data[type] = index(d);
       if (A.onRefresh) A.onRefresh(type);
     });
@@ -190,7 +192,7 @@
   A.resetData = function () {
     A.gen++;
     A.data = { live: null, vod: null, series: null };
-    waiters = {}; m3uWait = null; epgCache = {}; infoCache = {};
+    waiters = {}; m3uWait = null; epgCache = {}; infoCache = {}; infoKeys = [];
   };
 
   /* a finished download plays from the disk */
@@ -266,13 +268,26 @@
     for (var i = 0; i < names.length; i++) if (o && o[names[i]] != null && o[names[i]] !== '') return String(o[names[i]]);
     return '';
   }
+  function mins(secs) { return (secs >= 3600 ? Math.floor(secs / 3600) + 'h ' : '') + Math.floor((secs % 3600) / 60) + 'm'; }
+  /* the wide picture: an array, or addresses separated by line breaks */
+  function backdrop(o) {
+    var b = o ? (o.backdrop_path != null && o.backdrop_path !== '' ? o.backdrop_path : o.backdrop) : '';
+    if (b instanceof Array) b = b[0];
+    return A.imgUrl(A.trim(String(b || '').split(/[\r\n]/)[0]));
+  }
+  /* what the list itself knows about a series: on screen at once, before the details arrive */
+  A.listInfo = function (it) {
+    if (!it || it.t !== 'series' || !(it.p || it.g || it.y || it.b)) return null;
+    return { plot: it.p || '', year: it.y || '', rating: it.r || '', dur: '', cast: '', genre: it.g || '', director: '', img: A.imgUrl(it.i), back: A.imgUrl(it.b) };
+  };
+  A.vodInfoPeek = function (it) { return infoCache['v' + it.id] || null; };
   function cleanInfo(o, fallbackImg) {
     var dur = pick(o, ['duration']), secs = parseInt(o && o.duration_secs, 10), year = pick(o, ['releasedate', 'releaseDate', 'release_date', 'year']);
-    if (secs > 0) dur = (secs >= 3600 ? Math.floor(secs / 3600) + 'h ' : '') + Math.floor((secs % 3600) / 60) + 'm';
+    if (secs > 0) dur = mins(secs);
     return {
       plot: pick(o, ['plot', 'description']), year: year.slice(0, 4), rating: pick(o, ['rating']),
       dur: dur, cast: pick(o, ['cast', 'actors']), genre: pick(o, ['genre']), director: pick(o, ['director']),
-      img: A.imgUrl(pick(o, ['movie_image', 'cover_big', 'cover'])) || fallbackImg || ''
+      img: A.imgUrl(pick(o, ['movie_image', 'cover_big', 'cover'])) || fallbackImg || '', back: backdrop(o)
     };
   }
   A.vodInfo = function (it, cb) {
@@ -281,7 +296,7 @@
     A.api(A.account, 'get_vod_info', '&vod_id=' + encodeURIComponent(it.id), function (err, d) {
       if (gen !== A.gen) return;
       var info = cleanInfo(err ? null : d && d.info, A.imgUrl(it.i));
-      if (!err) infoCache[k] = info;
+      if (!err) { infoCache[k] = info; infoKeys.push(k); if (infoKeys.length > 300) delete infoCache[infoKeys.shift()]; }
       cb(info);
     });
   };
@@ -290,7 +305,7 @@
     A.api(A.account, 'get_series_info', '&series_id=' + encodeURIComponent(it.id), function (err, d) {
       if (gen !== A.gen) return;
       if (err) return cb(err);
-      var eps = d && d.episodes, seasons = [], k, i, j, list, e, out = [], parent = A.itemCopy(it);
+      var eps = d && d.episodes, seasons = [], k, i, j, list, e, o, ei, secs, out = [], parent = A.itemCopy(it), info, thumbs = false;
       if (eps) for (k in eps) if (eps.hasOwnProperty(k)) seasons.push(k);
       seasons.sort(function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
       for (i = 0; i < seasons.length; i++) {
@@ -298,13 +313,24 @@
         for (j = 0; j < list.length; j++) {
           e = list[j];
           if (!e || e.id == null) continue;
-          out.push({
+          o = {
             t: 'episode', id: e.id, x: e.container_extension || 'mp4', i: '', c: '', se: seasons[i], st: it.n, sr: parent,
             n: 'S' + seasons[i] + ' E' + (e.episode_num != null ? e.episode_num : (j + 1)) + (e.title ? '  ·  ' + e.title : '')
-          });
+          };
+          /* th, d, p are for the episode list only: A.itemCopy leaves them out of saved data */
+          ei = e.info && !(e.info instanceof Array) ? e.info : null;
+          if (ei) {
+            if (A.imgUrl(ei.movie_image)) { o.th = ei.movie_image; thumbs = true; }
+            secs = parseInt(ei.duration_secs, 10);
+            if (secs > 0) o.d = mins(secs);
+            if (ei.plot) o.p = String(ei.plot).slice(0, 400);
+          }
+          out.push(o);
         }
       }
-      cb(null, { info: cleanInfo(d && d.info, A.imgUrl(it.i)), seasons: seasons, episodes: out });
+      info = cleanInfo(d && d.info, A.imgUrl(it.i));
+      if (!info.back) info.back = A.imgUrl(it.b);
+      cb(null, { info: info, seasons: seasons, episodes: out, thumbs: thumbs });
     });
   };
 })();
