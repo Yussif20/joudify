@@ -5,8 +5,8 @@ the `iptv.*` storage keys keep the old name on purpose, so an update keeps login
 
 A personal IPTV player (Xtream Codes and M3U) with two builds:
 
-- `Documents\lg-iptv-pc\`  Electron app for Windows. **This repo. The current, improved code.**
-- `Documents\lg-iptv\`     LG webOS TV app. Its `app/` is generated from this repo by `npm run tv`.
+- `E:\mine\lg-iptv-pc\`  Electron app for Windows. **This repo. The current, improved code.**
+- `E:\mine\lg-iptv\`     LG webOS TV app. Its `app/` is generated from this repo by `npm run tv`.
 
 ## Layout
 
