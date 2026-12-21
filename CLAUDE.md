@@ -34,6 +34,12 @@ A personal IPTV player (Xtream Codes and M3U) with two builds:
                           Finder.java (plain Java) that finds the PC. Built by build/make-apk.js
                           (npm run apk, no Gradle) into remote/joudify-remote.apk (git-ignored)
     app/remote.js         phone remote, app side; does nothing unless P.hasRemote
+    update-main.js        self-update (main process): latest.json from GitHub releases, download,
+                          SHA-256 + Ed25519 signature check, silent NSIS install
+    update-format.js      what the update signature covers (shared with build/update-sign.js)
+    app/update.js         Settings rows for updates; PC only (dropped from the TV build)
+    build/update-sign.js  makes the signing key / signs latest.json
+    build/release.ps1     npm run release: build, sign, publish the GitHub release
     app/boot.js           login screen, saved accounts, migration, start-up, offline start
     app/style.css         the whole look; palette listed in the comment at its top
     app/fonts/            bundled Outfit (Latin) and Tajawal (Arabic), SIL OFL, licences alongside
@@ -193,6 +199,17 @@ All modules hang off one global, `window.IPTV` (`A` in the code). No build step,
   without new data, or 45 s in all. Only when `P.canHold`; a seek is never a stall. Key I
   (`K.INFO`) shows `#pinfo`. Test with `mock.state.slow` (bytes per 50 ms, 0 = unthrottled).
   On the TV: check that `playbackRate = 0` works on native video before setting `canHold`.
+- Self-update (PC): like Sahm. Releases live on the public repo Yussif20/joudify. Each one carries
+  `Joudify-Setup-<v>.exe`, `Joudify-Setup.exe` (stable link for first installs:
+  `releases/latest/download/Joudify-Setup.exe`) and `latest.json` {version, notes, file, size,
+  sha256, sig}. `sig` = Ed25519 over `update-format.js`'s text, made with
+  `%USERPROFILE%\.joudify\update.key`; `PUBLIC_KEY` in update-main.js must match it. **Losing the
+  key means installed copies refuse every update** (back it up). Checks 10 s after start and every
+  12 h while Settings > "Look for new versions" is on (`userData/update.json` {auto}); it only
+  tells (toast + Settings row), installing waits for a click. Install = download to
+  `%TEMP%\joudify-update`, hash + signature check, run with `/S --updated --force-run`, quit.
+  Only in an installed copy (`canUpdate`: packaged, not portable, not tests). Test against a
+  local server with `IPTV_UPDATE_URL=<latest.json url>` (then any download address is allowed).
 - PC security: `webSecurity` is on. `main.js` adds `Access-Control-Allow-Origin: *` to
   responses so the local page can read the IPTV server. Accounts are stored with `safeStorage`.
 
@@ -210,6 +227,8 @@ mouse and lock groups (the app reacts to it, correctly); re-run that group if so
     npm run media      generate the sample videos the tests need (git-ignored, needs ffmpeg)
     npm run dist       build dist\Joudify Setup.exe (per-user NSIS installer, electron-builder)
     npm run dist:portable   build dist\Joudify.exe (single file, no install)
+    npm run release    bump "version" in package.json + write release-notes.md first; builds,
+                       signs latest.json and publishes the GitHub release (gh must be logged in)
 
 To test a packaged build: set `IPTV_EXE` to `dist\win-unpacked\Joudify.exe` and run `node test/run.js`.
 The app keeps its data in `%APPDATA%\my-iptv-pc` for both `npm start` and the .exe.

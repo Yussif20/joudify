@@ -15,7 +15,7 @@ const SVC = path.resolve(process.argv[3] || (path.basename(OUT) === 'app' ? path
 
 const SHARED = ['lang.js', 'core.js', 'parse.js', 'worker.js', 'sources.js', 'views.js', 'player.js', 'input.js',
   'profiles.js', 'remote.js', 'boot.js', 'style.css'];
-const DROP_TAGS = ['lib/hls.min.js', 'lib/mpegts.js', 'downloads.js'];
+const DROP_TAGS = ['lib/hls.min.js', 'lib/mpegts.js', 'downloads.js', 'update.js'];
 
 function copy(from, to) { fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to); }
 

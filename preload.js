@@ -27,5 +27,12 @@ contextBridge.exposeInMainWorld('pcBridge', {
     reply: (id, result) => ipcRenderer.send('remote-reply', id, result),
     state: (json) => ipcRenderer.send('remote-state', json)
   },
+  update: {
+    info: () => ipcRenderer.invoke('update-info'),
+    check: () => ipcRenderer.invoke('update-check'),
+    install: () => ipcRenderer.invoke('update-install'),
+    setAuto: (on) => ipcRenderer.invoke('update-auto', !!on),
+    onInfo: (cb) => ipcRenderer.on('update-info', (e, i) => cb(i))
+  },
   onFullscreen: (cb) => ipcRenderer.on('fullscreen', (e, on) => cb(!!on))
 });

@@ -93,6 +93,7 @@
     rows.push({ set: 'reload', n: T('Reload channel lists from the server'), v: '' });
     if (A.dlSettings) A.dlSettings(rows);
     if (A.remoteSettings) A.remoteSettings(rows);
+    if (A.updateSettings) A.updateSettings(rows);
     rows.push({ set: 'accounts', n: T('Accounts and playlists'), v: A.accounts.length + T(' saved') });
     rows.push({ set: 'profiles', n: A.isMain() ? T('Profiles (roles, PINs, kid profile, screen time)') : T('My profile (name, PIN)'), v: A.profile.name });
     if (A.profiles.list.length > 1) rows.push({ set: 'switchProf', n: T('Switch profile'), v: '' });

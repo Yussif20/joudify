@@ -1,6 +1,6 @@
 {
   "name": "my-iptv-pc",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Joudify - PC version",
   "main": "main.js",
   "private": true,
@@ -11,6 +11,7 @@
     "media": "node test/make-media.js",
     "tv": "node build/make-tv.js",
     "dist": "electron-builder --win nsis",
+    "release": "powershell -ExecutionPolicy Bypass -File build/release.ps1",
     "dist:portable": "electron-builder --win portable",
     "apk": "node build/make-apk.js"
   },
@@ -32,6 +33,8 @@
       "preload.js",
       "dl-main.js",
       "remote-main.js",
+      "update-main.js",
+      "update-format.js",
       "remote/**/*",
       "app/**/*",
       "!app/config.js"

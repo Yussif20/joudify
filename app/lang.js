@@ -157,6 +157,18 @@
     'Phone remote (control Joudify from a phone on this Wi-Fi)': 'التحكم من الهاتف (تحكم في Joudify من هاتف على نفس الشبكة)',
     'Connect a phone (show the code)': 'ربط هاتف (إظهار الرمز)', 'connected': 'متصل', 'Disconnect all phones': 'فصل كل الهواتف',
     'Start Joudify with Windows, minimized (the phone can connect any time)': 'تشغيل Joudify مع ويندوز مصغّراً (ليتصل الهاتف في أي وقت)',
+    /* updates (PC) */
+    'Updates work in the installed app': 'التحديث يعمل في النسخة المثبّتة', 'Checking...': 'جارٍ البحث...', 'Up to date': 'آخر إصدار',
+    'is ready: install': 'جاهز: ثبّته', 'Installing, Joudify will open again...': 'جارٍ التثبيت، سيفتح Joudify من جديد...',
+    'Check for updates': 'البحث عن تحديث', 'is available: Settings to install it': 'متاح: ثبّته من الإعدادات',
+    'Look for new versions of Joudify by itself': 'البحث عن إصدارات جديدة من Joudify تلقائياً', 'Joudify version': 'إصدار Joudify',
+    'Install Joudify': 'تثبيت Joudify', 'Install now (Joudify closes and opens again)': 'ثبّت الآن (يُغلق Joudify ثم يفتح من جديد)', 'Later': 'لاحقاً',
+    'Joudify is up to date': 'Joudify على آخر إصدار',
+    'No version has been published yet': 'لم يُنشر أي إصدار بعد', 'The update information is damaged': 'بيانات التحديث تالفة',
+    'This update is not signed with the Joudify key, so it will not be installed': 'هذا التحديث غير موقّع بمفتاح Joudify، لذلك لن يُثبَّت',
+    'Could not reach the update server, check the internet connection': 'تعذر الوصول إلى خادم التحديثات، تحقق من الاتصال بالإنترنت',
+    'The update points somewhere other than GitHub': 'التحديث يشير إلى مكان غير GitHub',
+    'The downloaded file does not match the signed one, so it was not installed': 'الملف المنزّل لا يطابق الملف الموقّع، لذلك لم يُثبَّت',
     'Disconnect all phones?': 'فصل كل الهواتف؟', 'Disconnect them (they must pair again)': 'فصلها (ستحتاج إلى الربط من جديد)', 'All phones were disconnected': 'تم فصل كل الهواتف',
     /* login */
     'M3U playlist': 'قائمة M3U', 'Hide': 'إخفاء', 'File:': 'الملف:', 'Choose a playlist file...': 'اختر ملف قائمة...',

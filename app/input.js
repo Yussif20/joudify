@@ -170,6 +170,7 @@
     } else if (row.set === 'switchProf') { A.showProfiles(); return; }
     else if (A.dlSetting && A.dlSetting(row)) { /* handled by downloads.js */ }
     else if (A.remoteSetting && A.remoteSetting(row)) { return; /* handled by remote.js */ }
+    else if (A.updateSetting && A.updateSetting(row)) { return; /* handled by update.js */ }
     else return;
     A.saveSettings();
     V.rebuild('settings', false);

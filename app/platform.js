@@ -102,6 +102,7 @@
     hasRemote: !!(B && B.remote),  /* phone remote over the home network (remote-main.js, app/remote.js) */
     remote: B && B.remote,
     quietStart: /[?&]quiet=1/.test(location.search),   /* started minimized by Windows: do not play anything by itself */
+    update: B && B.update,         /* updating itself from GitHub releases (update-main.js, app/update.js) */
     hasDownloads: !!(B && B.dl),   /* offline copies of movies and episodes */
     dl: B && B.dl,
     dlUrl: function (id, ext) { return 'iptv-file://' + id + '/v.' + (ext || 'mp4'); },
